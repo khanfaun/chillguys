@@ -124,8 +124,8 @@ function carModel(color, van = false) {
 }
 const CARC = ['#e63946', '#f1faee', '#457b9d', '#ffb703', '#2a9d8f', '#8338ec', '#222', '#fb8500'];
 const cars = [];
-for (let i = 0; i < 14; i++) { const g = carModel(pick(CARC)); world.add(g); const dir = i % 2 ? 1 : -1; g.position.set(rnd(-150, 150), -.3, dir > 0 ? FZ + 2 : FZ + 6); g.rotation.y = dir > 0 ? 0 : Math.PI; cars.push({ g, dir, speed: rnd(6, 10), axis: 'x' }); }
-for (let i = 0; i < 6; i++) { const g = carModel(pick(CARC)); world.add(g); const dir = i % 2 ? 1 : -1; g.position.set(dir > 0 ? EXR - 2 : EXR + 2, -.3, rnd(-150, FZ - 4)); g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; cars.push({ g, dir, speed: rnd(6, 9), axis: 'z' }); }
+for (let i = 0; i < 14; i++) { const g = carModel(pick(CARC)); world.add(g); const dir = i % 2 ? 1 : -1; g.position.set(rnd(-150, 150), -.3, dir > 0 ? FZ + 2 : FZ + 6); g.rotation.y = dir > 0 ? 0 : Math.PI; cars.push({ g, dir, speed: rnd(6, 10), axis: 'x', len: 2.6 }); }
+for (let i = 0; i < 6; i++) { const g = carModel(pick(CARC)); world.add(g); const dir = i % 2 ? 1 : -1; g.position.set(dir > 0 ? EXR - 2 : EXR + 2, -.3, rnd(-150, FZ - 4)); g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; cars.push({ g, dir, speed: rnd(6, 9), axis: 'z', len: 2.6 }); }
 for (let i = 0; i < 10; i++) for (const x of [PX0 + 2.5, PX1 - 2.5]) if (Math.random() < .6) { const g = carModel(pick(CARC)); g.position.set(x, -.3, Z0 + 5 + i * 4.4); world.add(g); }
 // delivery vans driven by disk I/O
 const vans = [];
@@ -157,15 +157,53 @@ export function dayNight(dim = 1, lightsOff = false) {
   lampMats.forEach(m => m.emissiveIntensity = night * 2.5); nightMats.forEach(m => m.emissiveIntensity = night * 1.2);
   return { day, night };
 }
-// street-food carts on the front sidewalk (manned by background processes)
+// street-food carts on the front sidewalk: six kinds; each day 4 of them set up at 4 of 6 spots
 export const CARTS = [];
-for (const [dx, c] of [[-14, '#e63946'], [-24, '#f4a261'], [16, '#2a9d8f'], [26, '#8338ec']]) {
-  const x = ENT_X + dx, z = FZ - 3.2, g = new THREE.Group(); g.position.set(x, -.25, z); world.add(g);
-  B(g, 1.8, .9, .9, c, 0, .25, 0); B(g, 1.9, .06, 1, '#f2efe9', 0, 1.15, 0); B(g, .5, .25, .5, '#ccc', -.5, 1.2, 0);
-  for (const wx of [-.7, .7]) { const w = CY(g, .25, .1, '#222', wx, .25, .48, { seg: 12 }); w.rotation.x = Math.PI / 2; }
-  CY(g, .04, 1.4, '#666', .6, 1.15, 0, { seg: 6 }); CY(g, 1.1, .45, c, .6, 2.5, 0, { rt: .05, seg: 10 }); CY(g, 1.1, .06, '#fff', .6, 2.48, 0, { seg: 10 });
-  CARTS.push({ x, z: z - 1.1, ry: Math.PI });
+const CART_SPOTS = [-30, -22, -14, 14, 22, 30];
+const wheel = (g, x, z, r = .25) => { const w = CY(g, r, .1, '#222', x, r, z, { seg: 12 }); w.rotation.x = Math.PI / 2; };
+const CART_KINDS = {
+  banhmi: { name: '🥖 Bánh mì', menu: ['🥖', '🥪', '🌶️'], lines: ['Bánh mì pate!', 'Thêm đồ chua nha', 'Hai ổ mang đi'], build(g) {
+    B(g, 1.8, .85, .9, '#c0392b', 0, .3, 0); for (const wx of [-.7, .7]) wheel(g, wx, .48);
+    B(g, 1.5, .6, .7, '#cfe8f5', 0, 1.15, 0, 0, { m: { transparent: true, opacity: .55, roughness: .05 } }); for (let i = 0; i < 6; i++) B(g, .42, .1, .12, '#d4a24c', -.5 + (i % 3) * .5, 1.2 + Math.floor(i / 3) * .14, -.1 + (i % 2) * .2, .2, { cs: false });
+    B(g, 2.1, .06, 1.3, '#e63946', 0, 2.15, 0); for (const sx of [-.95, .95]) CY(g, .03, 1, '#777', sx, 1.15, -.5, { seg: 6 }); } },
+  che: { name: '🍧 Chè', menu: ['🍧', '🥥', '🍨'], lines: ['Chè thái 1 ly', 'Nhiều đá nhé', 'Mát quá trời'], build(g) {
+    B(g, 1.6, .6, 1, '#2a9d8f', .3, .55, 0); wheel(g, -.8, 0, .32); wheel(g, .9, .45, .3); wheel(g, .9, -.45, .3);
+    CY(g, .03, .9, '#555', -.6, .3, 0, { seg: 6 }); B(g, .5, .08, .25, '#222', -.6, 1.2, 0);
+    for (let i = 0; i < 5; i++) CY(g, .14, .3, pick(['#ffd6a5', '#caffbf', '#9bf6ff', '#ffc6ff', '#fdffb6']), -.05 + i * .2, 1.15, 0, { seg: 10, cs: false }); } },
+  trasua: { name: '🧋 Trà sữa', menu: ['🧋', '🥤', '🧊'], lines: ['Trà sữa trân châu', '50% đường thôi', 'Ít đá nha'], build(g) {
+    B(g, 1.9, 1, 1, '#8338ec', 0, .25, 0); B(g, 2, .06, 1.1, '#f2efe9', 0, 1.25, 0); for (const wx of [-.7, .7]) wheel(g, wx, .5);
+    for (let i = 0; i < 4; i++) CY(g, .08, .26, '#f4e1c6', -.6 + i * .4, 1.31, .2, { seg: 8, cs: false });
+    CY(g, .04, 1.5, '#666', .6, 1.25, 0, { seg: 6 }); CY(g, 1.2, .45, '#ffbe0b', .6, 2.7, 0, { rt: .05, seg: 10 }); } },
+  kem: { name: '🍦 Kem', menu: ['🍦', '🍨', '🍫'], lines: ['Kem ốc quế!', 'Vị dâu nhé', 'Kem tan rồi 😅'], build(g) {
+    B(g, 1.4, .9, .9, '#ffffff', 0, .35, 0); B(g, 1.42, .2, .92, '#ff8fab', 0, .9, 0); for (const wx of [-.55, .55]) wheel(g, wx, .48, .3);
+    CY(g, .25, .7, '#e9c46a', 0, 1.3, 0, { rt: .02, seg: 12 }); SP(g, .3, '#ffafcc', 0, 2.1, 0, { seg: 12 }); SP(g, .2, '#fff', 0, 2.38, 0, { seg: 10 }); } },
+  xien: { name: '🍢 Xiên nướng', menu: ['🍢', '🌽', '🔥'], lines: ['5 xiên thập cẩm', 'Thơm quá', 'Cho nhiều tương'], build(g) {
+    B(g, 1.8, .9, .8, '#3d405b', 0, .3, 0); for (const wx of [-.7, .7]) wheel(g, wx, .45);
+    B(g, 1.6, .14, .55, '#222', 0, 1.2, 0); for (let i = 0; i < 9; i++) B(g, .04, .03, .5, pick(['#c1121f', '#e9c46a', '#8d6e63']), -.65 + i * .16, 1.36, 0, 0, { cs: false });
+    for (const sx of [-.8, .8]) { CY(g, .02, .9, '#777', sx, 1.2, -.3, { seg: 6 }); SP(g, .16, '#e63946', sx, 2.1, -.3, { seg: 8, cs: false, m: { emissive: '#e63946', emissiveIntensity: .6 } }); }
+    for (let i = 0; i < 3; i++) SP(g, .14 + i * .05, '#d9d9d9', -.2 + i * .25, 1.6 + i * .3, 0, { seg: 6, cs: false, m: { transparent: true, opacity: .45 } }); } },
+  caphe: { name: '☕ Cà phê', menu: ['☕', '🥛', '🧊'], lines: ['Bạc xỉu 1 ly', 'Đen đá không đường', 'Cà phê muối!'], build(g) {
+    wheel(g, -.75, 0, .32); wheel(g, .75, 0, .32); B(g, 1.3, .25, .22, '#333', 0, .45, 0); B(g, .5, .4, .3, '#1d3557', .25, .6, 0);
+    CY(g, .03, .55, '#999', .75, .5, 0, { seg: 6 }); B(g, .08, .05, .6, '#333', .75, 1.05, 0);
+    B(g, .9, .7, .8, '#6b4226', -.75, .7, 0); B(g, .95, .05, .85, '#f4e1c6', -.75, 1.4, 0); for (let i = 0; i < 3; i++) CY(g, .06, .12, '#fff', -1 + i * .25, 1.45, .1, { seg: 8, cs: false }); } },
+};
+const cartGroups = [];
+let cartDay = '';
+function setupCarts() {
+  const day = new Date().toDateString(); if (day === cartDay) return; cartDay = day;
+  let seed = [...day].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7); const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const kinds = shuffle(Object.keys(CART_KINDS)).slice(0, 4), spots = shuffle([...CART_SPOTS]).slice(0, 4);
+  for (const g of cartGroups) world.remove(g); cartGroups.length = 0; CARTS.length = 0;
+  kinds.forEach((k, i) => {
+    const K = CART_KINDS[k], x = ENT_X + spots[i], z = FZ - 3.2, g = new THREE.Group(); g.position.set(x, -.25, z); world.add(g); cartGroups.push(g);
+    K.build(g);
+    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex ? signTex(K.name) : null, depthWrite: false })); sg.scale.set(2.4, .6, 1); sg.position.set(0, 3.3, 0); g.add(sg);
+    CARTS.push({ x, z: z - 1.1, ry: Math.PI, kind: k, menu: K.menu, lines: K.lines, name: K.name });
+  });
 }
+function signTex(t) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fffdf6ee'; x.beginPath(); x.roundRect(2, 2, 252, 60, 18); x.fill(); x.fillStyle = '#1d2433'; x.font = 'bold 34px Segoe UI'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 128, 34); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; }
+setupCarts(); setInterval(setupCarts, 60000);
 // shuttle bus: runs at commute hours, stops at the bus stop near the entrance
 export const BUS_STOP = { x: ENT_X + 6, z: FZ - 1.2 };
 B(world, 3.4, .1, 1.2, '#24304c', BUS_STOP.x, 2.4, BUS_STOP.z - .2); for (const dx of [-1.5, 1.5]) CY(world, .05, 2.5, '#24304c', BUS_STOP.x + dx, -.25, BUS_STOP.z - .6, { seg: 6 });
@@ -227,14 +265,31 @@ const pile = new THREE.Group(); world.add(pile); const pileBoxes = [];
 for (let i = 0; i < 24; i++) { const b = B(pile, .9, .7, .9, i % 3 ? '#c9a66b' : '#b08850', (i % 4) * 1 + Math.random() * .1, Math.floor(i / 8) * .7, (Math.floor(i / 4) % 2) * 1, Math.random() * .3); b.visible = false; pileBoxes.push(b); }
 pile.position.set(X1 + 2, -.25, Z1 - 3);
 export function storagePile(full) { const n = Math.round(Math.max(0, (full - .85) / .15) * 24); pileBoxes.forEach((b, i) => b.visible = i < n); }
+// ---- traffic: per-lane car following (no vehicle may drive into the one ahead); parked specials pull over to the kerb ----
+const GAP = 1.6, KERB = FZ + .7, LANE = FZ + 2;
+function pullOver(g, parked, dt) { const u = g.userData; u.pz ??= LANE; u.pz += ((parked ? KERB : LANE) - u.pz) * Math.min(1, dt * 2.5); g.position.z = u.pz; return parked || Math.abs(u.pz - LANE) > .6; }
+function trafficPass(dt) {
+  const lanes = new Map(), put = (k, e) => { if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(e); };
+  for (const c of cars) { const ax = c.axis, p = c.g.position; put(ax + c.dir + ':' + (ax === 'x' ? p.z : p.x), { prog: p[ax] * c.dir, len: c.len, set: v => { p[ax] = v * c.dir; } }); }
+  const K = 'x1:' + LANE;
+  if (bus.visible && !pullOver(bus, busState.atStop, dt)) put(K, { prog: busX, len: 9.4, set: v => { busX = v; bus.position.x = v; } });
+  if (truck.visible && !pullOver(truck, truckOn && truckX >= ENT_X - 14.1, dt)) put(K, { prog: truck.position.x, len: 8.6, set: v => { truckX = Math.min(truckX, v); truck.position.x = v; } });
+  if (amb.visible && !pullOver(amb, ambState.parked, dt)) put(K, { prog: amb.position.x, len: 7.6, set: v => { ambX = v; amb.position.x = v; } });
+  for (const v of vans) if (!pullOver(v.g, v.state === 'wait', dt)) put(K, { prog: v.g.position.x, len: 4.6, set: x => { v.g.position.x = x; } });
+  for (const L of lanes.values()) {
+    L.sort((a, b) => b.prog - a.prog);
+    for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], lim = a.prog - (a.len + b.len) / 2 - GAP; if (b.prog > lim && a.prog - b.prog < 120) { b.prog = lim; b.set(lim); } }
+  }
+}
 export function updateWorld(dt, t, tot) {
   busTick(dt); truckTick(dt, t); ambTick(dt, t);
+  // disk → deliveries (moved below the car loop so the traffic pass sees every vehicle)
   for (const c of cars) {
     const p = c.g.position;
     if (c.axis === 'x') { p.x += c.dir * c.speed * dt; if (p.x > 160) p.x = -160; if (p.x < -160) p.x = 160; }
     else { p.z += c.dir * c.speed * dt; if (p.z > FZ - 2) p.z = -160; if (p.z < -160) p.z = FZ - 2; }
   }
-  // disk → deliveries
+
   const diskMB = ((tot?.disk?.read || 0) + (tot?.disk?.write || 0)) / 1048576;
   vanCooldown -= dt;
   if (vanCooldown <= 0 && diskMB > 2 && vans.length < 3) { spawnVan(); vanCooldown = Math.max(4, 30 - diskMB); }
@@ -244,6 +299,7 @@ export function updateWorld(dt, t, tot) {
     else if (v.state === 'wait') { v.wait -= dt; if (v.wait <= 0) v.state = 'out'; }
     else { p.x += 10 * dt; if (p.x > 160) { world.remove(v.g); vans.splice(i, 1); } }
   }
+  trafficPass(dt);
   // network → dish
   const netKB = ((tot?.net?.rx || 0) + (tot?.net?.tx || 0)) / 1024;
   const online = tot?.online !== false; offSign.visible = !online;

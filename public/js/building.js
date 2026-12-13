@@ -3,7 +3,7 @@ import { THREE, scene, B, CY, SP, CAP, plane, mat, geo, TEX, textTex, bake, disp
 import { preloadKit, kit, hasKit } from './models.js';
 await preloadKit(['desk', 'chairDesk', 'computerScreen', 'pottedPlant', 'plantSmall1', 'plantSmall2', 'plantSmall3', 'loungeSofa', 'loungeChair', 'bookcaseOpen', 'kitchenCoffeeMachine', 'trashcan', 'tableCoffee', 'chairCushion', 'tableRound', 'stoolBar', 'lampRoundFloor', 'toilet', 'bookcaseClosedWide', 'loungeDesignSofa', 'sideTable', 'kitchenFridge', 'kitchenCabinet', 'chairModernCushion', 'chairModernFrameCushion', 'chairRounded', 'tableGlass', 'tableCross', 'tableCloth', 'deskCorner', 'stoolBarSquare', 'loungeDesignChair', 'plantSmall1',
   'arcade/arcade-machine', 'arcade/claw-machine', 'arcade/dance-machine', 'arcade/pinball', 'arcade/basketball-game', 'arcade/air-hockey', 'arcade/vending-machine', 'arcade/prize-wheel', 'arcade/ticket-machine', 'arcade/gambling-machine']);
-import { navInit, navSet, boxesOf } from './nav.js';
+import { navInit, navSet, navRooms, boxesOf } from './nav.js';
 export const K = 0.78;   // furniture & people scale inside rooms (rooms keep their size)
 
 export const FH = 3.6, X0 = -36, X1 = 36, Z0 = -22, Z1 = 22, NF = 4;
@@ -182,6 +182,7 @@ function rug(p, x, z, w, d, c) { B(p, w, .02, d, c, x, .01, z, 0, { cs: false })
 function lampLight(p, x, z, h = 1.5) { if (kit(p, 'lampRoundFloor', x, 0, z, 0, .45)) return; CY(p, .15, .03, '#333', x, 0, z); CY(p, .02, h, '#333', x, 0, z, { seg: 6 }); CY(p, .2, .25, '#fff4d6', x, h, z, { rt: .12, m: { emissive: '#ffd98a', emissiveIntensity: .5 } }); }
 
 // =============== room builders (local coords; door at front-left, back wall at z=-D/2) ===============
+const WB = (...a) => { const m = B(...a); m.userData.wall = true; return m; };   // a hard wall for walkers
 function deskUnit(g, r, x, z, facing, L, dc, add) {
   // facing: +1 person faces +z (sits north of desk), -1 faces -z
   const dz = facing > 0 ? .42 : -.42, pz = z;          // pz = pod center line
@@ -248,7 +249,7 @@ const B_ = {
     const RX = -W2 + 2.6, RZ = D2 - 2.4;   // reception faces the street door
     B(g, 3.6, 1.05, .9, NAVY, RX, 0, RZ); B(g, 3.8, .08, 1.1, MARB, RX, 1.05, RZ); B(g, .9, 1.05, 2.2, NAVY, RX - 1.4, 0, RZ - 1.2); B(g, 3.62, .06, .02, GOLD, RX, .75, RZ - .46, 0, { cs: false });
     B(g, 5, 2.6, .12, '#2b2d42', RX, 0, D2 - .45); B(g, 5.1, .06, .16, GOLD, RX, 2.6, D2 - .45, 0, { cs: false });
-    const logo = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1), new THREE.MeshBasicMaterial({ map: textTex('🏛️ CHILL CORP', { color: '#ffd166', font: 'bold 88px Segoe UI' }), transparent: true }));
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1), new THREE.MeshBasicMaterial({ map: textTex('🏛️ CHILL CORP', { color: '#ffd166', w: 1024, h: 244, font: 'bold 120px Segoe UI' }), transparent: true }));
     logo.position.set(RX, 1.75, D2 - .53); logo.rotation.y = Math.PI; logo.userData.dyn = true; g.add(logo);
     B(g, 4.6, .04, .04, '#ffd166', RX, 1.15, D2 - .54, 0, { cs: false, m: { emissive: '#ffd166', emissiveIntensity: 1 } });
     B(g, .35, .25, .3, '#222', RX + .8, 1.13, RZ); B(g, .5, .32, .03, '#5aa9ff', RX + .8, 1.3, RZ - .05, 0, { cs: false, m: { emissive: '#5aa9ff', emissiveIntensity: .6 } });
@@ -428,7 +429,7 @@ const B_ = {
     // ---------- CEO suite ----------
     const CX = (T2 + W2) / 2, SW = W2 - T2;
     const glass = new THREE.MeshStandardMaterial({ color: '#a8dcf5', roughness: .05, metalness: .1, transparent: true, opacity: .28 });
-    { const z0 = -D2 + .2, z1 = D2 - 3.2, gw = new THREE.Mesh(BOXGEO(), glass); gw.scale.set(.06, 2.4, z1 - z0); gw.position.set(T2, 0, (z0 + z1) / 2); gw.userData.dyn = true; g.add(gw);
+    { const z0 = -D2 + .2, z1 = D2 - 3.2, gw = new THREE.Mesh(BOXGEO(), glass); gw.scale.set(.06, 2.4, z1 - z0); gw.position.set(T2, 0, (z0 + z1) / 2); gw.userData.dyn = true; gw.userData.wall = true; g.add(gw);
       B(g, .1, .06, z1 - z0, GOLD, T2, 2.4, (z0 + z1) / 2, 0, gold); B(g, .12, .08, z1 - z0, GOLD, T2, 0, (z0 + z1) / 2, 0, gold); CY(g, .12, 2.5, GOLD, T2, 0, z1, { seg: 10, ...gold }); }
     B(g, SW - .6, .02, 2 * D2 - .8, GOLD, CX, .008, 0, 0, { cs: false }); B(g, SW - 1, .025, 2 * D2 - 1.2, '#34497a', CX, .01, 0, 0, { cs: false });
     B(g, Math.min(7, SW - 2), 2.2, .12, NAVY, CX, .15, -D2 + .14);
@@ -634,7 +635,7 @@ B_.restroom = function (g, r, L, add) {
   const SW = 1.45, n = Math.max(2, Math.floor((2 * W2 - .6) / SW)), sx0 = -W2 + .3 + SW / 2;
   for (let i = 0; i < n; i++) {
     const x = sx0 + i * SW;
-    B(g, .07, 1.95, 1.85, T.part, x - SW / 2 + .04, .13, z0 + .93); if (i === n - 1) B(g, .07, 1.95, 1.85, T.part, x + SW / 2 - .04, .13, z0 + .93);
+    WB(g, .07, 1.95, 1.85, T.part, x - SW / 2 + .04, .13, z0 + .93); if (i === n - 1) WB(g, .07, 1.95, 1.85, T.part, x + SW / 2 - .04, .13, z0 + .93);
     B(g, .16, 1.95, .07, T.part, x - SW / 2 + .12, .13, z0 + 1.85); B(g, .16, 1.95, .07, T.part, x + SW / 2 - .12, .13, z0 + 1.85);
     B(g, SW, .06, .1, T.rail, x, 2.1, z0 + 1.85, 0, { cs: false });
     for (const lx of [x - SW / 2 + .1, x + SW / 2 - .1]) CY(g, .025, .13, '#999', lx, 0, z0 + 1.85, { seg: 6 });
@@ -669,7 +670,6 @@ B_.restroom = function (g, r, L, add) {
   // walls: hand dryers, towel boxes, plants, wet-floor sign, bench
 
   B(g, .3, .4, .12, '#f2f2f2', -W2 + .1, 1.1, vz); plant(g, W2 - .7, D2 - .7, 1.1); plant(g, -W2 + 3.6, D2 - .6, .9); bigPlant(g, W2 - .8, vz + 2.5);
-  { const ws = new THREE.Group(); ws.position.set(-W2 + 3.2, 0, D2 - 2.4); ws.rotation.y = .6; g.add(ws); for (const sd of [-1, 1]) { const pnl = B(ws, .5, .7, .03, '#ffd000', 0, 0, sd * .12); pnl.rotation.x = sd * .2; } }
   B(g, 1.6, .42, .45, '#8b5e3c', 2, 0, D2 - .55); B(g, 1.6, .06, .45, '#a47148', 2, .42, D2 - .55);
   if (L >= 3) for (let x = -W2 + 4; x < W2 - 1; x += 2.6) { B(g, .05, .7, .9, '#3b2f2f', W2 - .05, 1.2, x * 0 + 2); }
   { const fz = vz + 1.3, room = D2 - fz;   // space between the vanity and the front (door) wall
@@ -678,7 +678,7 @@ B_.restroom = function (g, r, L, add) {
       const z1 = D2;
       for (let x = -W2 + .3 + SW / 2; x + SW / 2 < W2 - .2; x += SW) {
         if (Math.abs(x - dlx) < SW / 2 + 1.1) continue;
-        B(g, .07, 1.95, 1.85, T.part, x - SW / 2 + .04, .13, z1 - .93); B(g, .07, 1.95, 1.85, T.part, x + SW / 2 - .04, .13, z1 - .93);
+        WB(g, .07, 1.95, 1.85, T.part, x - SW / 2 + .04, .13, z1 - .93); WB(g, .07, 1.95, 1.85, T.part, x + SW / 2 - .04, .13, z1 - .93);
         B(g, .16, 1.95, .07, T.part, x - SW / 2 + .12, .13, z1 - 1.85); B(g, .16, 1.95, .07, T.part, x + SW / 2 - .12, .13, z1 - 1.85);
         B(g, SW, .06, .1, T.rail, x, 2.1, z1 - 1.85, 0, { cs: false });
         const dg = new THREE.Group(); dg.position.set(x + SW / 2 - .2, .16, z1 - 1.85); dg.rotation.y = Math.PI + 1.25; g.add(dg);
@@ -1044,6 +1044,7 @@ function buildFloor(f) {
 export const roof = new THREE.Group();
 export function buildBuilding() {
   navInit(X0, Z0, X1, Z1, NF);
+  for (let f = 0; f < NF; f++) navRooms(f, ROOMS.filter(r => r.f === f && !['lobby', 'hall'].includes(r.type)).map(r => [r.x0, r.z0, r.x1, r.z1]));
   for (let f = 0; f < NF; f++) buildFloor(f);
   scene.add(roof);
   B(roof, X1 - X0 + .6, .3, Z1 - Z0 + .6, '#b9b2a6', 0, -.3, 0);

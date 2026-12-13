@@ -216,13 +216,13 @@ function drawSign(r) {
   if (!L) { if (sp) { scene.remove(sp); sp.material.map.dispose(); signs.delete(r.id); } return; }
   const c = COS.get(L.co), name = L.hq ? 'Chill Corp' : c?.name || L.co, col = L.hq ? '#d4a24c' : coColor(L.co);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 150; const x = cv.getContext('2d');
-  const HQS = !!L.hq;
+  const HQS = false;   // HQ sign uses the same readable white card as every room (gold ring + crown line mark it)
   x.fillStyle = HQS ? '#1f2a44f2' : '#ffffffee'; x.beginPath(); x.roundRect(4, 4, 504, 142, 30); x.fill(); x.lineWidth = 8; x.strokeStyle = HQS ? '#d4a24c' : col; x.stroke();
   x.beginPath(); x.arc(75, 75, 52, 0, 7); x.fillStyle = col; x.fill(); x.beginPath(); x.arc(75, 75, 45, 0, 7); x.fillStyle = '#fff'; x.fill();
   const lo = logoOf(L.co);
   if (lo.ok) x.drawImage(lo.img, 43, 43, 64, 64); else { x.fillStyle = col; x.font = 'bold 56px Segoe UI'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name[0].toUpperCase(), 75, 79); }
   x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = HQS ? '#ffd77a' : '#1d2433'; x.font = 'bold 46px Segoe UI'; x.fillText(name.length > 15 ? name.slice(0, 14) + '…' : name, 145, 70);
-  x.fillStyle = HQS ? '#f3e3b5' : '#16a34a'; x.font = 'bold 32px Segoe UI'; x.fillText(HQS ? '👑 Chủ tòa nhà' : `$${fmt(L.price)}/phút · ${r.name.split(' ').pop()}`, 145, 118);
+  x.fillStyle = L.hq ? '#b7791f' : '#16a34a'; x.font = 'bold 32px Segoe UI'; x.fillText(L.hq ? '👑 Chủ tòa nhà' : `$${fmt(L.price)}/phút · ${r.name.split(' ').pop()}`, 145, 118);
   if (G.crown === L.co) { x.font = '44px Segoe UI Emoji'; x.textAlign = 'center'; x.fillText('👑', 75, 30); x.textAlign = 'left'; }
   const base = cv, cv2 = document.createElement('canvas'); cv2.width = 512; cv2.height = 150; cv2.getContext('2d').drawImage(base, 0, 0);
   const tex = new THREE.CanvasTexture(cv2); tex.colorSpace = THREE.SRGBColorSpace;

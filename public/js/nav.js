@@ -21,9 +21,15 @@ export function boxesOf(group, floorY) {
     const lo = _b.min.y - floorY, hi = _b.max.y - floorY;
     if (hi < 0.14 || lo > 1.6) return;                       // floors, rugs, hung art
     if (_b.max.x - _b.min.x > 60 && _b.max.z - _b.min.z > 30) return; // slabs
-    out.push([_b.min.x, _b.min.z, _b.max.x, _b.max.z]);
+    const bx = [_b.min.x, _b.min.z, _b.max.x, _b.max.z]; if (o.userData.wall) bx.wall = true; out.push(bx);
   });
   return out;
+}
+/** rooms people must not cut through: each floor gets a cell -> room index map */
+export function navRooms(f, rects) {
+  const F = floors[f]; if (!F) return; const m = new Int16Array(NX * NZ).fill(-1);
+  rects.forEach(([x0, z0, x1, z1], k) => { for (let j = cj(z0 + .01); j <= cj(z1 - .01); j++) for (let i = ci(x0 + .01); i <= ci(x1 - .01); i++) m[j * NX + i] = k; });
+  F.rooms = m;
 }
 export function navSet(f, key, boxes) { const F = floors[f]; if (!F) return; F.sources.set(key, boxes); F.dirty = true; F.wallsFor = null; }
 
@@ -56,13 +62,20 @@ function los(g, x0, z0, x1, z1) {
 }
 // binary heap A*
 let G = new Float32Array(1), Fs = new Float32Array(1), P = new Int32Array(1), C = new Uint8Array(1);
-export function navPath(f, x0, z0, x1, z1) {
+export function navPath(f, x0, z0, x1, z1, _open) {
+  if (!_open) { const p = navPath(f, x0, z0, x1, z1, true, 1); if (p !== null) return p; return navPath(f, x0, z0, x1, z1, true, 0); }
+  return navPathI(f, x0, z0, x1, z1, arguments[6]);
+}
+function navPathI(f, x0, z0, x1, z1, useRooms) {
   const F = floors[f]; if (!F) return [{ x: x1, z: z1 }];
   if (F.dirty) rebuild(F);
   const g = F.grid, N = NX * NZ;
   if (G.length !== N) { G = new Float32Array(N); Fs = new Float32Array(N); P = new Int32Array(N); C = new Uint8Array(N); }
   const [si, sj] = nearestFree(g, ci(x0), cj(z0)), [ti, tj] = nearestFree(g, ci(x1), cj(z1));
-  if (los(g, cx(si), cz(sj), cx(ti), cz(tj)) && !g[sj * NX + si] && !wallHit(f, x0, z0, x1, z1)) return [{ x: x1, z: z1 }];
+  const RM = useRooms ? F.rooms : null, rs = RM ? RM[cj(z0) * NX + ci(x0)] : -1, rt = RM ? RM[cj(z1) * NX + ci(x1)] : -1;
+  const banned = k => RM && RM[k] >= 0 && RM[k] !== rs && RM[k] !== rt;
+  const losR = (ax, az, bx, bz) => { if (!RM) return true; const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / (CELL * .5)); for (let k = 0; k <= n; k++) { const t = k / n; if (banned(cj(az + (bz - az) * t) * NX + ci(ax + (bx - ax) * t))) return false; } return true; };
+  if (los(g, cx(si), cz(sj), cx(ti), cz(tj)) && !g[sj * NX + si] && !wallHit(f, x0, z0, x1, z1, BODY + .02) && losR(x0, z0, x1, z1)) return [{ x: x1, z: z1 }];
   G.fill(1e9); C.fill(0);
   const s = sj * NX + si, t = tj * NX + ti, heap = [s];
   const h = k => { const dx = Math.abs(k % NX - ti), dz = Math.abs(((k / NX) | 0) - tj); return Math.max(dx, dz) + .414 * Math.min(dx, dz); };
@@ -76,7 +89,7 @@ export function navPath(f, x0, z0, x1, z1) {
     const i = k % NX, j = (k / NX) | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
-      const n = b * NX + a; if (g[n] || C[n]) continue;
+      const n = b * NX + a; if (g[n] || C[n] || banned(n)) continue;
       if (di && dj && (g[j * NX + a] || g[b * NX + i])) continue;   // no corner cutting
       const ng = G[k] + (di && dj ? 1.414 : 1);
       if (ng < G[n]) { G[n] = ng; Fs[n] = ng + h(n); P[n] = k; push(n); }
@@ -84,14 +97,15 @@ export function navPath(f, x0, z0, x1, z1) {
   }
   // unreachable target: walk to the closest reachable cell instead of cutting through walls
   const end = found ? t : best;
+  if (!found && useRooms) return null;
   if (!found && end === s) return [];
   if (!found) { x1 = cx(end % NX); z1 = cz((end / NX) | 0); }
   const raw = []; for (let k = end; k !== -1; k = P[k]) raw.push([cx(k % NX), cz((k / NX) | 0)]); raw.reverse();
   // string pulling
   const out = []; let ax = x0, az = z0, last = 0;
-  for (let i = 1; i < raw.length; i++) if (!los(g, ax, az, raw[i][0], raw[i][1])) { const [px, pz] = raw[i - 1]; out.push({ x: px, z: pz }); ax = px; az = pz; }
+  for (let i = 1; i < raw.length; i++) if (!los(g, ax, az, raw[i][0], raw[i][1]) || wallHit(f, ax, az, raw[i][0], raw[i][1], BODY + .02) || !losR(ax, az, raw[i][0], raw[i][1])) { const [px, pz] = raw[i - 1]; out.push({ x: px, z: pz }); ax = px; az = pz; }
   { const lx = out.length ? out[out.length - 1].x : x0, lz = out.length ? out[out.length - 1].z : z0;
-    if (wallHit(f, lx, lz, x1, z1)) { const ex = cx(end % NX), ez = cz((end / NX) | 0); if (!wallHit(f, lx, lz, ex, ez)) { x1 = ex; z1 = ez; } } }
+    if (wallHit(f, lx, lz, x1, z1, -.01)) { const ex = cx(end % NX), ez = cz((end / NX) | 0); if (!wallHit(f, lx, lz, ex, ez, -.01)) { x1 = ex; z1 = ez; } } }
   out.push({ x: x1, z: z1 });
   return out;
 }
@@ -100,7 +114,7 @@ export const _navFloors = floors;
 // ---- exact wall test: building walls (not furniture) as boxes; a walk segment may never cross one ----
 const WALL_KEYS = ['tall', 'st', 'ent'];
 function wallBoxes(F) {
-  if (F.wallsFor !== F.sources) { F.walls = []; for (const k of WALL_KEYS) for (const b of F.sources.get(k) || []) if (Math.min(b[2] - b[0], b[3] - b[1]) < 1.2) F.walls.push(b); F.wallsFor = F.sources; F.wallsN = F.sources.size; }
+  if (F.wallsFor !== F.sources) { F.walls = []; for (const [k, bs] of F.sources) for (const b of bs) if (b.wall || (WALL_KEYS.includes(k) && Math.min(b[2] - b[0], b[3] - b[1]) < 1.2)) F.walls.push(b); F.wallsFor = F.sources; F.wallsN = F.sources.size; }
   if (F.wallsN !== F.sources.size) { F.wallsFor = null; return wallBoxes(F); }
   return F.walls;
 }
@@ -114,11 +128,12 @@ const segBox = (x0, z0, x1, z1, b, e) => {   // slab test, box shrunk by e
   return true;
 };
 /** true if walking straight from (x0,z0) to (x1,z1) on floor f passes through a building wall */
-export function wallHit(f, x0, z0, x1, z1) {
+export const BODY = .16;
+export function wallHit(f, x0, z0, x1, z1, rad = BODY) {
   const F = floors[f]; if (!F) return false;
-  const mnx = Math.min(x0, x1), mxx = Math.max(x0, x1), mnz = Math.min(z0, z1), mxz = Math.max(z0, z1);
-  for (const b of wallBoxes(F)) { if (b[0] > mxx || b[2] < mnx || b[1] > mxz || b[3] < mnz) continue; if (segBox(x0, z0, x1, z1, b, .01)) return true; }
+  const mnx = Math.min(x0, x1) - rad, mxx = Math.max(x0, x1) + rad, mnz = Math.min(z0, z1) - rad, mxz = Math.max(z0, z1) + rad;
+  for (const b of wallBoxes(F)) { if (b[0] > mxx || b[2] < mnx || b[1] > mxz || b[3] < mnz) continue; if (segBox(x0, z0, x1, z1, b, -rad)) return true; }
   return false;
 }
-export function inWall(f, x, z) { const F = floors[f]; if (!F) return false; for (const b of wallBoxes(F)) if (x > b[0] && x < b[2] && z > b[1] && z < b[3]) return true; return false; }
+export function inWall(f, x, z, rad = 0) { const F = floors[f]; if (!F) return false; for (const b of wallBoxes(F)) if (x > b[0] - rad && x < b[2] + rad && z > b[1] - rad && z < b[3] + rad) return true; return false; }
 

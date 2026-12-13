@@ -219,8 +219,8 @@ class Walker {
   where() { return this.outside ? { outside: true } : this.spot && this.seated ? { spot: this.spot } : this.spot && !this.path.length ? { spot: this.spot } : { f: this.f, x: this.g.position.x, z: this.g.position.z }; }
   goSpot(s) {
     if (s && !s._wallOk) { s._wallOk = true;
-      if (wallHit(s.f, s.ax, s.az, s.x, s.z) || inWall(s.f, s.ax, s.az)) { const fx = 2 * s.x - s.ax, fz = 2 * s.z - s.az;
-        if (!wallHit(s.f, fx, fz, s.x, s.z) && !inWall(s.f, fx, fz)) { s.ax = fx; s.az = fz; } else { s.dead = true; s.owner = null; return this.goPoint(s.f, s.x, s.z); } } }
+      if (wallHit(s.f, s.ax, s.az, s.x, s.z, -.01) || inWall(s.f, s.ax, s.az)) { const fx = 2 * s.x - s.ax, fz = 2 * s.z - s.az;
+        if (!wallHit(s.f, fx, fz, s.x, s.z, -.01) && !inWall(s.f, fx, fz)) { s.ax = fx; s.az = fz; } else { s.dead = true; s.owner = null; return this.goPoint(s.f, s.x, s.z); } } }
     const from = this.where();
     if (this.spot && this.spot !== s && this.spot.owner === this && !this.spot.keepOwner) this.spot.owner = null;
     if (s) s.owner = this;
@@ -252,11 +252,11 @@ class Walker {
         if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); } }
         else {
           const nx = g.position.x + dx / d * sp, nz = g.position.z + dz / d * sp;
-          if (!wp.ride && wallHit(wp.f, g.position.x, g.position.z, nx, nz) && !inWall(wp.f, g.position.x, g.position.z)) {
+          const rad = wp.end ? -.01 : .14; if (!wp.ride && wallHit(wp.f, g.position.x, g.position.z, nx, nz, rad) && !inWall(wp.f, g.position.x, g.position.z, rad)) {
             const lastLeg = (() => { let j = 0; while (j + 1 < this.path.length && this.path[j + 1].f === wp.f && !this.path[j + 1].ride && !this.path[j].end && !this.path[j].out && !this.path[j].board) j++; return j; })();
             const goal = this.path[lastLeg], leg = (!this._wallT || this.t > this._wallT) ? navPath(wp.f, g.position.x, g.position.z, goal.x, goal.z) : [];
             this._wallT = this.t + .5;
-            if (leg.length && !wallHit(wp.f, g.position.x, g.position.z, leg[0].x, leg[0].z)) { const L2 = leg.map(q => ({ x: q.x, z: q.z, f: wp.f })); Object.assign(L2[L2.length - 1], goal, { x: L2[L2.length - 1].x, z: L2[L2.length - 1].z }); this.path.splice(0, lastLeg + 1, ...L2); }
+            if (leg.length && !wallHit(wp.f, g.position.x, g.position.z, leg[0].x, leg[0].z, rad)) { const L2 = leg.map(q => ({ x: q.x, z: q.z, f: wp.f })); Object.assign(L2[L2.length - 1], goal, { x: L2[L2.length - 1].x, z: L2[L2.length - 1].z }); this.path.splice(0, lastLeg + 1, ...L2); }
             else { this.path = []; if (this.spot && this.spot.owner === this) this.spot.owner = null; this.spot = null; this.seated = false; this.actUntil = 0; }
             return { walking: false, riding: false };
           }
@@ -539,7 +539,7 @@ export class Employee extends Person {
       if (this.spot && this.spot.owner === this) this.spot.owner = null;
       const pts = routeBetween(from, { outside: true }); pts.pop(); pts.push({ x: c.x + rnd(-.8, .8), z: c.z - 1.3 + rnd(-.3, .3), f: 0, snack: true });
       this.path = pts; this.spot = null; this.seated = false; this.snack = { c, phase: 'go' }; this.mode = 'snack'; this.modeSince = now;
-      this.say(pick(['🌭', '🥤', '🍢', '🧋']), pick(['Ra mua đồ ăn vặt', 'Làm ly trà sữa', 'Đói quá', '']), 3); return; } }
+      this.say(pick(c.menu || ['🌭']), pick(['Ra mua ' + (c.name || 'đồ ăn vặt').replace(/^\S+ /, '').toLowerCase(), 'Đói quá', '']), 3); return; } }
     if (this.chain) { const s2 = this.nearest(this.chain); this.chain = null; if (s2) { this.goSpot(s2); this.walkAct = false; this.say(ACT[s2.act].go); this.actUntil = now + (s2.act === 'wash' ? rnd(4000, 6000) : rnd(25000, 50000)); return; } }
     const h = Math.floor(hourNow()), lunch = (h >= 11 && h < 13) || (h >= 18 && h < 19), late = h >= 23 || h < 6;
     const free = spots.filter(s => s.kind !== 'desk' && s.kind !== 'meet' && s.kind !== 'npc' && s.kind !== 'wash' && !s.owner && !s.dead && s !== this.spot && bstate.floorsOpen > s.f);
@@ -595,7 +595,7 @@ export class Employee extends Person {
       const S2 = this.snack; this.t += dt;
       if (S2.phase === 'buy') {
         this.g.rotation.y = lerpAngle(this.g.rotation.y, Math.atan2(S2.c.x - this.g.position.x, S2.c.z - this.g.position.z), .1);
-        if (Math.random() < dt * .35) this.say(pick(['🗣️', '😋', '😂', '💬', '🍜']), pick(['Cho 1 phần nhé!', 'Ngon ghê', 'Hôm nay deadline…', '', 'Thêm cay!']), 2.5);
+        if (Math.random() < dt * .35) this.say(pick([...(S2.c.menu || ['🍜']), '😋', '💬']), pick([...(S2.c.lines || ['Cho 1 phần nhé!']), 'Ngon ghê', '']), 2.5);
         if (this.t > S2.until) { S2.phase = 'back'; this.path = [{ x: ENT_X + rnd(-1, 1), z: Z1 + 4, f: 0 }, { x: ENT_X, z: Z1 + .6, f: 0 }]; }
       } else if (S2.phase === 'back' && !this.path.length) { this.snack = null; this.mode = 'reset'; this.modeSince = 0; }
       const { walking } = this.move(dt, 2.6); this.animate(dt, walking ? null : 'chat', walking, false); this.label.visible = S.names; return;
