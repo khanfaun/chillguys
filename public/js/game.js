@@ -650,7 +650,7 @@ const MODES = ['main', 'full', 'off'], MODE_NAMES = { main: 'Công ty', full: 'T
 function applyPanel() {
   $('staff').style.display = S.panel === 'main' ? '' : 'none'; $('staff').classList.toggle('min', !!S.panelMin); $('stMin').textContent = S.panelMin ? '▸' : '▾';
   $('fullM').style.display = S.panel === 'full' ? 'grid' : 'none';
-  $('staffMode').textContent = MODE_NAMES[S.panel]; if (S.panel === 'full') renderFull();
+  $('staffMode').textContent = MODE_NAMES[S.panel]; if (S.panel === 'full') { renderFull(); $('perfP')?.classList.remove('on'); $('statsP')?.classList.remove('on'); document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'fullM') m.style.display = 'none'; }); }
 }
 $('stMin').onclick = () => { S.panelMin = !S.panelMin; saveSettings(); applyPanel(); };
 $('stX').onclick = () => { S.panel = 'off'; saveSettings(); applyPanel(); };
