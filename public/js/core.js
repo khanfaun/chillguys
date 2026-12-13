@@ -45,9 +45,17 @@ scene.add(sun, sun.target);
 
 // ---------- mesh helpers ----------
 const MC = new Map();
+// shared cached colour materials: never mutated, so bake() can fold many of them into ONE draw call by baking colour into vertices
+const PLAIN = new WeakSet(), VCM = new Map();
+const isPlain = m => PLAIN.has(m) && !m.map && !m.transparent && m.visible !== false && m.emissive.getHex() === 0 && m.opacity === 1;
+function vcMat(m) {
+  const k = [m.roughness, m.metalness, m.side, m.flatShading].join('|');
+  if (!VCM.has(k)) VCM.set(k, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: m.roughness, metalness: m.metalness, side: m.side, flatShading: m.flatShading }));
+  return VCM.get(k);
+}
 export function mat(c, o) {
   const k = c + (o ? JSON.stringify(o) : '');
-  if (!MC.has(k)) MC.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o }));
+  if (!MC.has(k)) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, ...o }); MC.set(k, m); PLAIN.add(m); }
   return MC.get(k);
 }
 const GC = {}; export const geo = (k, f) => GC[k] || (GC[k] = f());
@@ -119,13 +127,31 @@ export function bake(group) {
     let g = o.geometry.clone();
     if (!g.index) { const n = g.attributes.position.count; g.setIndex([...Array(n).keys()]); }
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (g.morphAttributes) g.morphAttributes = {};
     if (!g.attributes.uv) return;
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const key = o.material.uuid + (o.castShadow ? 's' : 'n');
-    if (!buckets.has(key)) buckets.set(key, { m: o.material, cs: o.castShadow, list: [] });
+    let m = o.material;
+    if (isPlain(m)) {
+      const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.color;
+      for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); m = vcMat(m);
+    }
+    const key = m.uuid + (o.castShadow ? 's' : 'n');
+    if (!buckets.has(key)) buckets.set(key, { m, cs: o.castShadow, list: [] });
     buckets.get(key).list.push(g); drop.push(o);
   });
   for (const o of drop) o.parent.remove(o);
+  // animated flat screens (each had its own material → its own draw call): one InstancedMesh per group.
+  // The original meshes stay as detached proxies, so code that sets screen.material.color keeps working; colours are copied every render.
+  const scr = [];
+  group.traverse(o => { if (o.isMesh && o.userData.dyn && o.visible && o.geometry.type === 'PlaneGeometry' && o.material.isMeshBasicMaterial && !o.material.map && !o.material.transparent && !isDyn(o.parent)) scr.push(o); });
+  if (scr.length > 1) {
+    const im = new THREE.InstancedMesh(scr[0].geometry.clone(), new THREE.MeshBasicMaterial({ color: '#fff' }), scr.length), M = new THREE.Matrix4();
+    scr.forEach((o, i) => { im.setMatrixAt(i, M.multiplyMatrices(inv, o.matrixWorld)); im.setColorAt(i, o.material.color); o.parent.remove(o); });
+    im.userData.keep = true; im.userData.dyn = true; im.computeBoundingSphere();
+    im.onBeforeRender = () => { let ch = false; for (let i = 0; i < scr.length; i++) { const c = scr[i].material.color, a = im.instanceColor.array, k = i * 3; if (a[k] !== c.r || a[k + 1] !== c.g || a[k + 2] !== c.b) { a[k] = c.r; a[k + 1] = c.g; a[k + 2] = c.b; ch = true; } } if (ch) im.instanceColor.needsUpdate = true; };
+    group.add(im);
+  }
   for (const { m, cs, list } of buckets.values()) {
     const merged = mergeGeometries(list, false); list.forEach(g => g.dispose());
     if (!merged) continue;

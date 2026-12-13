@@ -1,9 +1,5 @@
 // Game: economy (rent), power grid, build/upgrade shop, staff panel, data sync, main loop.
 import { demoSnapshot } from './demo.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { tauriSnapshot } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
@@ -53,7 +49,7 @@ function setView(v) {
   const pr = ROOMS.find(r => r.type === 'power'); roof.userData.solar.visible = pr.level >= 2;
   const ty = v === NF ? FH * bstate.floorsOpen : v * FH, d = ty - controls.target.y;
   controls.target.y += d; cam.position.y += d;
-  renderFloors(); if (typeof visTick === 'function') visTick();
+  renderFloors(); renderer.shadowMap.needsUpdate = true; if (typeof visTick === 'function') visTick();
 }
 function renderFloors() {
   const c = Array(NF).fill(0); for (const p of people) if (!p.outside && p.floorNow) c[p.floorNow()]++;
@@ -787,25 +783,42 @@ function zenHide() {
 }
 // ---- tilt-shift (miniature look): sharp band across the middle, blur above and below
 renderer.info.autoReset = false;
-let composer = null, tiltH, tiltV;
+// Tilt-shift, cheap version: scene once at full res (MSAA, so it stays sharp and smooth), blur only at HALF res,
+// then one composite pass that mixes sharp/blurred by screen height and applies tone mapping + sRGB.
+let TS = null;
 function tiltRender() {
-  const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
-  if (!composer) {
-    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
-    const mk = (dx, dy) => ({ uniforms: { tDiffuse: { value: null }, d: { value: 1 / 512 }, r: { value: .5 }, band: { value: .28 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float d, r, band; varying vec2 vUv;
-        void main(){ float k = smoothstep(0.0, 0.5 - band, abs(r - vUv.y) - band) * d; vec2 o = vec2(${dx}, ${dy}) * k;
-          vec4 s = texture2D(tDiffuse, vUv) * .2270270270;
-          s += (texture2D(tDiffuse, vUv + o * 1.3846153846) + texture2D(tDiffuse, vUv - o * 1.3846153846)) * .3162162162;
-          s += (texture2D(tDiffuse, vUv + o * 3.2307692308) + texture2D(tDiffuse, vUv - o * 3.2307692308)) * .0702702703;
-          gl_FragColor = s; }` });
-    tiltH = new ShaderPass(mk('1.0', '0.0')); tiltV = new ShaderPass(mk('0.0', '1.0'));
-    composer.addPass(tiltH); composer.addPass(tiltV); composer.addPass(new OutputPass());
+  const pr = renderer.getPixelRatio(), W = Math.max(2, Math.round(innerWidth * pr)), H = Math.max(2, Math.round(innerHeight * pr));
+  if (!TS) {
+    const opt = { type: THREE.HalfFloatType };
+    const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const blur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, o: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
+      fragmentShader: `uniform sampler2D t; uniform vec2 o; varying vec2 vUv; void main(){
+        vec4 s = texture2D(t, vUv) * .2270270270;
+        s += (texture2D(t, vUv + o * 1.3846153846) + texture2D(t, vUv - o * 1.3846153846)) * .3162162162;
+        s += (texture2D(t, vUv + o * 3.2307692308) + texture2D(t, vUv - o * 3.2307692308)) * .0702702703;
+        gl_FragColor = s; }` });
+    const comp = new THREE.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, band: { value: .28 }, toneMappingExposure: { value: 1 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+
+      fragmentShader: `
+        uniform sampler2D a, b; uniform float band; varying vec2 vUv; void main(){
+        float k = smoothstep(0.0, 0.5 - band, abs(.5 - vUv.y) - band);
+        gl_FragColor = k > 0.0 ? mix(texture2D(a, vUv), texture2D(b, vUv), k) : texture2D(a, vUv);
+        gl_FragColor.rgb = toneMapping(gl_FragColor.rgb);
+        gl_FragColor = linearToOutputTexel(gl_FragColor); }` });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
+    const qs = new THREE.Scene(); qs.add(quad);
+    TS = { full: new THREE.WebGLRenderTarget(2, 2, { ...opt, samples: 4 }), h1: new THREE.WebGLRenderTarget(2, 2, opt), h2: new THREE.WebGLRenderTarget(2, 2, opt), blur, comp, quad, qs, oc: new THREE.OrthographicCamera(), W: 0, H: 0 };
   }
-  if (composer._w !== w * pr || composer._h !== h) { composer._w = w * pr; composer._h = h; composer.setPixelRatio(pr); composer.setSize(w, h);
-    tiltH.uniforms.d.value = 2 / (w * pr); tiltV.uniforms.d.value = 2 / (h * pr); }
-  composer.render();
+  if (TS.W !== W || TS.H !== H) { TS.W = W; TS.H = H; TS.full.setSize(W, H); const w2 = W >> 1 || 1, h2 = H >> 1 || 1; TS.h1.setSize(w2, h2); TS.h2.setSize(w2, h2); }
+  const pass = (m, to) => { TS.quad.material = m; renderer.setRenderTarget(to); renderer.render(TS.qs, TS.oc); };
+  renderer.setRenderTarget(TS.full); renderer.render(scene, cam);
+
+  const iw = 1 / TS.h1.width, ih = 1 / TS.h1.height;
+  TS.blur.uniforms.t.value = TS.full.texture; TS.blur.uniforms.o.value.set(iw, 0); pass(TS.blur, TS.h1);
+  TS.blur.uniforms.t.value = TS.h1.texture; TS.blur.uniforms.o.value.set(0, ih); pass(TS.blur, TS.h2);
+  TS.comp.uniforms.a.value = TS.full.texture; TS.comp.uniforms.b.value = TS.h2.texture; TS.comp.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+  pass(TS.comp, null);
+
 }
 // GPU time of the game's own frames (WebGL timer query), turned into "% of GPU" = GPU-ms per second / 10
 const GQ = (() => {
@@ -898,7 +911,7 @@ renderer.setAnimationLoop(() => {
     off.setLength(L + (fly.dist - L) * Math.min(1, dt * (fly.dir ? 1.2 : 4))); cam.position.copy(controls.target).add(off); if (fly.t > (fly.dir ? 4 : 1.5)) fly = null;
   }
   // perf: the sun's shadow map only needs refreshing a few times a second (most geometry is static)
-  renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .15 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }
+  renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .5 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }  // only moving cars need it often; 2×/s is plenty
   spotTick();
   controls.update(); const zh = zen ? zenHide() : null; const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0; if (zh) for (const o of zh) o.visible = true;
 });
