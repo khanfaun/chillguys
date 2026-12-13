@@ -171,7 +171,7 @@ const PRESETS = [
 ];
 
 const state = Object.assign({ master: .6, vol: {}, on: {}, wx: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
-const save = () => localStorage.setItem(KEY, JSON.stringify({ master: state.master, vol: state.vol, on: state.on, wx: state.wx }));
+const save = () => localStorage.setItem(KEY, JSON.stringify({ master: state.master, vol: state.vol, on: state.on, wx: state.wx, shuffle: state.shuffle }));
 const live = {};   // id -> {on, out, nodes, timer}
 
 function startCh(id) {
@@ -242,7 +242,7 @@ const css = document.createElement('style'); css.textContent = `
 #ambP .sw input:checked+b{background:#4cc9f0}#ambP .sw input:checked+b:after{left:19px}
 #ambP .pres{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 #ambP .pres button{background:#ffffff0d;border:1px solid #ffffff1a;color:inherit;border-radius:12px;padding:10px 8px;cursor:pointer;font:600 12px Segoe UI;display:flex;flex-direction:column;align-items:center;gap:4px}
-#ambP .pres button span{font-size:22px}#ambP .pres button:hover{background:#7896ff33;border-color:#8ea6ff88}
+#ambP .pres button.cur{background:#7896ff44;border-color:#a8baff}#ambP .pres button span{font-size:22px}#ambP .pres button:hover{background:#7896ff33;border-color:#8ea6ff88}
 #ambP .tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ffffff14;padding-bottom:8px}
 #ambP .tabs button{background:none;border:0;color:inherit;opacity:.6;padding:6px 12px;border-radius:9px;cursor:pointer;font:600 13px Segoe UI}
 #ambP .tabs button.on{opacity:1;background:#7896ff33}#ambP .tabs button em{font-style:normal;background:#8ea6ff;color:#151a2b;border-radius:99px;padding:0 6px;margin-left:5px;font-size:11px}
@@ -267,7 +267,18 @@ document.head.append(css);
 const P = document.createElement('div'); P.id = 'ambP'; document.body.append(P);
 const fileIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*', multiple: true, hidden: true }); fileIn.onchange = () => { addFiles(fileIn.files); fileIn.value = ''; }; document.body.append(fileIn);
 
-let tab = 'w';
+let tab = 'w', curPre = -1, nextShuffle = 0;
+const SHUF_MS = 5 * 60 * 1000;
+function applyPreset(i) {
+  unlocked = true; curPre = i; const mix = PRESETS[i].mix; state.on = {};
+  for (const [id, v] of Object.entries(mix)) { state.vol[id] = v; state.on[id] = 1; }
+  if (state.shuffle) nextShuffle = Date.now() + SHUF_MS;
+  save(); sync(); render(); mini?.();
+}
+function shufflePick() { let i; do i = R() * PRESETS.length | 0; while (i === curPre && PRESETS.length > 1); applyPreset(i); }
+function setShuffle(on) { state.shuffle = on; save(); if (on) { nextShuffle = Date.now() + SHUF_MS; if (!Object.keys(live).length) shufflePick(); } render(); mini?.(); }
+setInterval(() => { if (state.shuffle && unlocked && nextShuffle && Date.now() >= nextShuffle) shufflePick(); }, 5000);
+const leftTxt = () => { const ms = Math.max(0, nextShuffle - Date.now()); return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`; };
 function render() {
   const mine = CH.filter(c => state.on[c.id]), wxOnly = CH.filter(c => !state.on[c.id] && live[c.id]), fon = files.filter(f => f.on);
   const playing = mine.length + wxOnly.length + fon.length;
@@ -285,7 +296,8 @@ function render() {
       ...wxOnly.map(c => `<span class="chip w" title="Theo thời tiết">${c.icon} ${c.name} 🌦️</span>`),
       ...fon.map(f => `<span class="chip">🎧 ${f.name}</span>`)].join('') : '<span class="empty">Chưa có âm thanh nào. Chọn một bộ trộn sẵn hoặc bấm vào ô bên dưới.</span>'}</div></div>
     <label class="sw"><input type="checkbox" data-wx ${state.wx ? 'checked' : ''}><b></b> 🌦️ Tự phát âm thanh theo thời tiết hiện tại <small style="opacity:.55">(không phát trùng với âm bạn đã bật)</small></label>
-    <div><div class="sec">Bộ trộn sẵn</div><div class="pres">${PRESETS.map((p, i) => { const [ic, ...nm] = p.name.split(' '); return `<button data-pre="${i}"><span>${ic}</span>${nm.join(' ')}</button>`; }).join('')}</div></div>
+    <label class="sw"><input type="checkbox" data-shuf ${state.shuffle ? 'checked' : ''}><b></b> 🔀 Tự đổi bộ trộn ngẫu nhiên mỗi 5 phút ${state.shuffle && nextShuffle ? `<small style="opacity:.55">· đổi sau ${leftTxt()}</small>` : ''}</label>
+    <div><div class="sec">Bộ trộn sẵn</div><div class="pres">${PRESETS.map((p, i) => { const [ic, ...nm] = p.name.split(' '); return `<button data-pre="${i}" class="${i === curPre ? 'cur' : ''}"><span>${ic}</span>${nm.join(' ')}</button>`; }).join('')}</div></div>
     <div><div class="tabs">${Object.entries(GROUPS).map(([g, n]) => `<button data-tab="${g}" class="${tab === g ? 'on' : ''}">${n}${count(g) ? `<em>${count(g)}</em>` : ''}</button>`).join('')}<button data-tab="u" class="${tab === 'u' ? 'on' : ''}">🎧 File của bạn${fon.length ? `<em>${fon.length}</em>` : ''}</button></div></div>
     <div class="tiles">${tab === 'u'
       ? files.map((f, i) => `<div class="tile ${f.on ? 'on' : ''}"><button class="t" data-ft="${i}"><span class="ico">🎧</span><span class="nm">${f.name}</span></button><input type="range" min="0" max="1" step=".01" value="${f.g.gain.value}" data-fv="${i}"></div>`).join('') + `<div class="tile"><button class="t" data-add><span class="ico">➕</span><span class="nm">Thêm file âm thanh</span></button><span class="off">mp3, ogg, wav…</span></div>`
@@ -299,7 +311,7 @@ P.addEventListener('click', e => {
   else if (b.dataset.tab) { tab = b.dataset.tab; render(); }
   else if (b.dataset.t) { unlocked = true; const id = b.dataset.t; if (state.on[id]) delete state.on[id]; else state.on[id] = 1; save(); sync(); render(); }
   else if (b.dataset.ft) { const f = files[+b.dataset.ft]; f.on = !f.on; f.on ? f.a.play() : f.a.pause(); render(); }
-  else if (b.dataset.pre) { unlocked = true; const mix = PRESETS[+b.dataset.pre].mix; state.on = {}; for (const [id, v] of Object.entries(mix)) { state.vol[id] = v; state.on[id] = 1; } save(); sync(); render(); }
+  else if (b.dataset.pre) applyPreset(+b.dataset.pre);
   else if (b.dataset.add != null) fileIn.click();
   else if (b.dataset.stop != null) { files.forEach(f => { f.on = false; f.a.pause(); }); state.on = {}; state.wx = false; save(); sync(); render(); }
 });
@@ -307,6 +319,7 @@ P.addEventListener('input', e => {
   const t = e.target, v = +t.value;
   if (t.dataset.master != null) { state.master = v; if (master) master.gain.setTargetAtTime(v, ctx.currentTime, .05); }
   else if (t.dataset.v) { state.vol[t.dataset.v] = v; state.on[t.dataset.v] = 1; unlocked = true; sync(); }
+  else if (t.dataset.shuf != null) { unlocked = true; setShuffle(t.checked); }
   else if (t.dataset.wx != null) { state.wx = t.checked; unlocked = true; sync(); render(); }
   else if (t.dataset.fv) files[+t.dataset.fv].g.gain.value = v;
   save();
@@ -317,7 +330,7 @@ export function mountAmbient(before) {
   b.onclick = () => { P.classList.toggle('on'); render(); };
   render();
   // browsers only allow sound after a user gesture: resume last session's mix on the first click/key
-  const resume = () => { removeEventListener('pointerdown', resume, true); removeEventListener('keydown', resume, true); unlocked = true; sync(); render(); };
+  const resume = () => { removeEventListener('pointerdown', resume, true); removeEventListener('keydown', resume, true); unlocked = true; if (state.shuffle) nextShuffle = Date.now() + SHUF_MS; sync(); render(); };
   addEventListener('pointerdown', resume, true); addEventListener('keydown', resume, true);
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') P.classList.remove('on'); });
@@ -330,24 +343,33 @@ const mcss = document.createElement('style'); mcss.textContent = `
 #ambMini .ics{display:flex;gap:2px;font-size:16px;overflow:hidden;white-space:nowrap}
 #ambMini .eq{display:inline-flex;gap:2px;height:14px;align-items:flex-end}#ambMini .eq i{width:3px;background:#8ea6ff;animation:ambEq .9s infinite ease-in-out alternate}#ambMini .eq i:nth-child(2){animation-delay:.3s}#ambMini .eq i:nth-child(3){animation-delay:.6s}
 #ambMini.paused .eq i{animation:none;height:3px}
-#ambMini button{border:0;background:#ffffff14;color:inherit;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px}#ambMini button:hover{background:#8ea6ff55}`;
+#ambMini .mv{display:flex;align-items:center;gap:4px;cursor:default}#ambMini .mv input{width:80px;accent-color:#8ea6ff}#ambMini button.act{background:#8ea6ff;color:#0b0e18}#ambMini button{border:0;background:#ffffff14;color:inherit;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px}#ambMini button:hover{background:#8ea6ff55}`;
 document.head.append(mcss);
 let muted = false;
+MI.innerHTML = `<span class="eq"><i></i><i></i><i></i></span><span class="ics"></span><span class="lbl" style="opacity:.6"></span>
+  <span class="mv" title="Âm lượng tổng">🔊<input type="range" min="0" max="1" step=".01" data-mvol></span>
+  <button data-mshuf title="Tự đổi bộ trộn mỗi 5 phút">🔀</button><button data-mp></button><button data-ms title="Tắt hết">✕</button>`;
+const mq = k => MI.querySelector(k);
 function mini() {
   const ids = Object.keys(live), fon = files.filter(f => f.on), n = ids.length + fon.length;
   MI.classList.toggle('on', n > 0 && !P.classList.contains('on')); MI.classList.toggle('paused', muted);
   if (!n) return;
   const ics = ids.map(id => CH.find(c => c.id === id)?.icon).concat(fon.map(() => '🎧'));
-  MI.innerHTML = `<span class="eq"><i></i><i></i><i></i></span><span class="ics">${ics.slice(0, 7).join('')}${ics.length > 7 ? ` +${ics.length - 7}` : ''}</span>
-    <span style="opacity:.6">${muted ? 'Tạm dừng' : n + ' âm thanh'}</span>
-    <button data-mp title="${muted ? 'Phát tiếp' : 'Tạm dừng'}">${muted ? '▶' : '⏸'}</button><button data-ms title="Tắt hết">✕</button>`;
+  mq('.ics').textContent = ics.slice(0, 7).join('') + (ics.length > 7 ? ` +${ics.length - 7}` : '');
+  mq('.lbl').textContent = muted ? 'Tạm dừng' : state.shuffle ? `${curPre >= 0 ? PRESETS[curPre].name : n + ' âm'} · ${leftTxt()}` : curPre >= 0 && Object.keys(state.on).length ? PRESETS[curPre].name : n + ' âm thanh';
+  const v = mq('[data-mvol]'); if (document.activeElement !== v) v.value = state.master;
+  const sb = mq('[data-mshuf]'); sb.classList.toggle('act', !!state.shuffle); sb.title = state.shuffle ? 'Đang tự đổi mỗi 5 phút (bấm để tắt)' : 'Bật tự đổi bộ trộn mỗi 5 phút';
+  const pb = mq('[data-mp]'); pb.textContent = muted ? '▶' : '⏸'; pb.title = muted ? 'Phát tiếp' : 'Tạm dừng';
 }
+MI.addEventListener('input', e => { if (e.target.dataset.mvol != null) { state.master = +e.target.value; if (ctx && !muted) master.gain.setTargetAtTime(state.master, ctx.currentTime, .05); save(); } });
 MI.addEventListener('click', e => {
+  if (e.target.closest('.mv')) return;
   const b = e.target.closest('button');
   if (b?.dataset.mp != null) { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : state.master, ctx.currentTime, .15); files.forEach(f => f.on && (muted ? f.a.pause() : f.a.play())); }
-  else if (b?.dataset.ms != null) { muted = false; if (ctx) master.gain.setTargetAtTime(state.master, ctx.currentTime, .1); P.querySelector('[data-stop]')?.click(); }
+  else if (b?.dataset.mshuf != null) setShuffle(!state.shuffle);
+  else if (b?.dataset.ms != null) { muted = false; if (ctx) master.gain.setTargetAtTime(state.master, ctx.currentTime, .1); state.shuffle = false; P.querySelector('[data-stop]')?.click(); }
   else { P.classList.add('on'); render(); }
   mini();
 });
 new MutationObserver(mini).observe(P, { attributes: true, attributeFilter: ['class'], childList: true });
-setInterval(mini, 1500);
+setInterval(mini, 1000);
