@@ -977,7 +977,7 @@ const ZEN_SHOTS = [
   { az: 200, el: 55, dist: 42, rot: .5, room: true, name: 'Nhìn xuống bàn làm việc' },
   { az: 70, el: 12, dist: 48, rot: .25, room: true, name: 'Ngang tầm mắt' },
 ];
-let zenLast = -1;
+let zenLast = -1, zenK0 = 0, zenNext = 0;
 function zenShot(f) {
   setView(f);
   let i; do i = Math.floor(Math.random() * ZEN_SHOTS.length); while (i === zenLast && ZEN_SHOTS.length > 1); zenLast = i;
@@ -985,14 +985,14 @@ function zenShot(f) {
   const r = Z.room && rooms.length ? rooms[Math.floor(Math.random() * rooms.length)] : null;
   const tgt = r ? new THREE.Vector3(r.cx, f * FH, r.cz) : new THREE.Vector3(-6, f * FH, 2);
   const a = THREE.MathUtils.degToRad(Z.az), e = THREE.MathUtils.degToRad(Z.el);
-  fly = { t: 0, tgt, dist: Z.dist, dir: new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)) };
+  fly = null; controls.target.copy(tgt); cam.position.copy(tgt).add(new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).multiplyScalar(Z.dist)); controls.update();
   controls.autoRotateSpeed = Z.rot;
   const lab = document.getElementById('zenFloor'); if (lab) lab.textContent = `Tầng ${f + 1} · ${Z.name}`;
   return Z.name;
 }
 function setZen(on) {
   zen = on; document.body.classList.toggle('zen', on); controls.autoRotate = on;
-  if (on) { closeAllPanels(); zenShot(Math.max(0, bstate.floorsOpen - 1)); toastS('🌙 Chế độ màn hình chờ · nhấn Esc hoặc Z để thoát'); }
+  if (on) { closeAllPanels(); zenK0 = 0; zenNext = performance.now() + 12000; zenShot(0); toastS('🌙 Chế độ màn hình chờ · nhấn Esc hoặc Z để thoát'); }
 }
 { const st = document.createElement('style'); st.textContent = 'body.zen #top,body.zen #floors,body.zen #staff,body.zen #dock,body.zen #card,body.zen #alerts,body.zen #alerts2,body.zen #toasts,body.zen #toastsL,body.zen #offerWrap,body.zen .camBar,body.zen #cams,body.zen #camBar,body.zen #fps,body.zen #tip{display:none!important}'; document.head.append(st);
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; b.onclick = () => setZen(true);
@@ -1231,10 +1231,10 @@ setInterval(() => {
   const lab = document.createElement('div'); lab.id = 'zenFloor'; document.body.append(lab);
   let k = 0;
   setInterval(() => {
-    if (!zen) return;
-    const n = bstate.floorsOpen, seq = [...Array(n).keys()].reverse(); const v = seq[k++ % seq.length];
+    if (!zen || performance.now() < zenNext) return; zenNext = performance.now() + 12000;
+    const n = bstate.floorsOpen, v = ++zenK0 % n;
     const name = zenShot(v); lab.textContent = `Tầng ${v + 1} · ${name}`;
-  }, 15000);
+  }, 500);
 }
 // modern theme last, so it wins
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/theme.css'; document.head.append(l); }
