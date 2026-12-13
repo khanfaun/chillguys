@@ -876,7 +876,8 @@ renderer.setAnimationLoop(() => {
   if (fly) {
     fly.t += dt; const off = cam.position.clone().sub(controls.target);
     controls.target.lerp(fly.tgt, Math.min(1, dt * 5)); cam.position.copy(controls.target).add(off);
-    const L = off.length(); off.setLength(L + (fly.dist - L) * Math.min(1, dt * 4)); cam.position.copy(controls.target).add(off); if (fly.t > 1.5) fly = null;
+    const L = off.length(); if (fly.dir) off.normalize().lerp(fly.dir, Math.min(1, dt * 1.2)).normalize().multiplyScalar(L);
+    off.setLength(L + (fly.dist - L) * Math.min(1, dt * (fly.dir ? 1.2 : 4))); cam.position.copy(controls.target).add(off); if (fly.t > (fly.dir ? 4 : 1.5)) fly = null;
   }
   // perf: the sun's shadow map only needs refreshing a few times a second (most geometry is static)
   renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .15 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }
@@ -959,9 +960,39 @@ function statsUI() {
 
 // ===================== C3 screensaver / live wallpaper =====================
 let zen = false;
+function closeAllPanels() {
+  $('statsP')?.classList.remove('on'); $('perfP')?.classList.remove('on'); showCard(null);
+  document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+}
+// screensaver camera: each floor change picks a different camera move instead of resetting the view
+const ZEN_SHOTS = [
+  { az: 45, el: 38, dist: 95, rot: .35, name: 'Toàn cảnh chéo' },
+  { az: -135, el: 34, dist: 90, rot: -.3, name: 'Góc sau' },
+  { az: 0, el: 72, dist: 80, rot: .2, name: 'Từ trên cao' },
+  { az: 90, el: 22, dist: 70, rot: .45, name: 'Lia ngang thấp' },
+  { az: -60, el: 28, dist: 55, rot: -.5, name: 'Lại gần' },
+  { az: 150, el: 45, dist: 60, rot: .4, name: 'Chéo phía tây' },
+  { az: 20, el: 18, dist: 38, rot: .6, room: true, name: 'Cận cảnh phòng' },
+  { az: -110, el: 30, dist: 32, rot: -.7, room: true, name: 'Ghé thăm văn phòng' },
+  { az: 200, el: 55, dist: 42, rot: .5, room: true, name: 'Nhìn xuống bàn làm việc' },
+  { az: 70, el: 12, dist: 48, rot: .25, room: true, name: 'Ngang tầm mắt' },
+];
+let zenLast = -1;
+function zenShot(f) {
+  setView(f);
+  let i; do i = Math.floor(Math.random() * ZEN_SHOTS.length); while (i === zenLast && ZEN_SHOTS.length > 1); zenLast = i;
+  const Z = ZEN_SHOTS[i], rooms = ROOMS.filter(r => r.f === f && (G.leases[r.id] || r.type !== 'office'));
+  const r = Z.room && rooms.length ? rooms[Math.floor(Math.random() * rooms.length)] : null;
+  const tgt = r ? new THREE.Vector3(r.cx, f * FH, r.cz) : new THREE.Vector3(-6, f * FH, 2);
+  const a = THREE.MathUtils.degToRad(Z.az), e = THREE.MathUtils.degToRad(Z.el);
+  fly = { t: 0, tgt, dist: Z.dist, dir: new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)) };
+  controls.autoRotateSpeed = Z.rot;
+  const lab = document.getElementById('zenFloor'); if (lab) lab.textContent = `Tầng ${f + 1} · ${Z.name}`;
+  return Z.name;
+}
 function setZen(on) {
-  zen = on; document.body.classList.toggle('zen', on); controls.autoRotate = on; controls.autoRotateSpeed = .35;
-  if (on) { setView(NF - 1); fly = { t: 0, tgt: controls.target.clone(), dist: 95 }; toastS('🌙 Chế độ màn hình chờ · nhấn Esc hoặc Z để thoát'); }
+  zen = on; document.body.classList.toggle('zen', on); controls.autoRotate = on;
+  if (on) { closeAllPanels(); zenShot(Math.max(0, bstate.floorsOpen - 1)); toastS('🌙 Chế độ màn hình chờ · nhấn Esc hoặc Z để thoát'); }
 }
 { const st = document.createElement('style'); st.textContent = 'body.zen #top,body.zen #floors,body.zen #staff,body.zen #dock,body.zen #card,body.zen #alerts,body.zen #alerts2,body.zen #toasts,body.zen #toastsL,body.zen #offerWrap,body.zen .camBar,body.zen #cams,body.zen #camBar,body.zen #fps,body.zen #tip{display:none!important}'; document.head.append(st);
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; b.onclick = () => setZen(true);
@@ -1201,8 +1232,8 @@ setInterval(() => {
   let k = 0;
   setInterval(() => {
     if (!zen) return;
-    const n = bstate.floorsOpen, seq = [...Array(n).keys()].reverse().concat([NF]); const v = seq[k++ % seq.length];
-    setView(v); lab.textContent = v === NF ? '🏙️ Toàn cảnh' : `Tầng ${v + 1}`;
+    const n = bstate.floorsOpen, seq = [...Array(n).keys()].reverse(); const v = seq[k++ % seq.length];
+    const name = zenShot(v); lab.textContent = `Tầng ${v + 1} · ${name}`;
   }, 15000);
 }
 // modern theme last, so it wins
@@ -1285,7 +1316,7 @@ setInterval(() => {
   for (const el of panels()) was.set(el, isOn(el));
 }
 
-window.__game = { renderer, autoPerfTick, log, missionsUI, dayEnd, setZen: v => setZen(v), statsUI, dark, inviteSend, flyTo, G, emps, ROOMS, people, COS, crew, offers: () => offers, answerOffer };
+window.__game = { renderer, zenShot, autoPerfTick, log, missionsUI, dayEnd, setZen: v => setZen(v), statsUI, dark, inviteSend, flyTo, G, emps, ROOMS, people, COS, crew, offers: () => offers, answerOffer };
 for (const r of ROOMS) if (G.leases[r.id]) drawSign(r);
 
 /* =========================================================
