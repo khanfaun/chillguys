@@ -1006,12 +1006,13 @@ function buildFloor(f) {
   const ED = EZ + 2.9;   // elevator door line
   B(st, 4.6, 3.2, .2, '#8d99ae', EX, 0, Z0 + .3);
   wall(st, EX - 2.4, Z0 + .3, EX - 2.4, ED, 3.2, '#aab4c3', '#8d99ae'); wall(st, EX + 2.4, Z0 + .3, EX + 2.4, ED, 3.2, '#aab4c3', '#8d99ae');
-  wallGaps(st, 'x', ED, EX - 2.4, EX + 2.4, [[EX, 1.6]], 3.2, '#aab4c3', '#8d99ae');
-  B(st, .45, 2.2, .06, '#c7ced8', EX - 1.1, 0, ED + .15, 0, { m: steel }); B(st, .45, 2.2, .06, '#c7ced8', EX + 1.1, 0, ED + .15, 0, { m: steel });
-  B(st, .3, .3, .05, '#1d3557', EX + 1.6, 1.2, ED + .15);
+  wallGaps(st, 'x', ED, EX - 2.4, EX + 2.4, [[EX - 1.2, 1.5], [EX + 1.2, 1.5]], 3.2, '#aab4c3', '#8d99ae');
+  B(st, .12, 3.2, ED - Z0 - .4, '#8d99ae', EX, 0, (Z0 + .3 + ED) / 2);   // two shafts side by side
+  for (const sx of [-1.2, 1.2]) { B(st, 1.7, .12, .08, '#c7ced8', EX + sx, 2.2, ED + .14, 0, { m: steel }); B(st, .22, .14, .05, '#ffb703', EX + sx, 2.45, ED + .16); }
   // stairs
-  for (let i = 0; i < 9; i++) B(st, 2.4, (i + 1) * FH / 9, .5, '#d8d2c8', EX - 1.6, 0, -3.2 - i * .5);
-  wall(st, EX - .2, -7.8, EX - .2, -2.8, 1.1, '#aab4c3', '#8d99ae');
+  { const lx = f % 2 ? EX - 1.0 : EX - 2.15;   // two lanes, alternating per floor, so the landing above is always free
+    for (let i = 0; i < 9; i++) B(st, 1.1, (i + 1) * FH / 9, .5, '#d8d2c8', lx, 0, -2.15 + i * .5);
+    wall(st, lx + .6, -2.4, lx + .6, 2.2, 1.1, '#aab4c3', '#8d99ae'); if (f % 2) wall(st, lx - .6, -2.4, lx - .6, 2.2, 1.1, '#aab4c3', '#8d99ae'); }
   // exterior walls
   const ext = '#efe3cc', cap = '#e8a33d';
   wall(st, X0, Z0, X1, Z0, 3.3, ext, cap); wall(st, X1, Z0, X1, Z1, 3.3, ext, cap);

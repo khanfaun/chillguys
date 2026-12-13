@@ -47,10 +47,15 @@ function drawBubble(s, icon, text) {
   t.needsUpdate = true;
 }
 function drawLabel(s, text, bg) {
-  const { ctx, t, c } = s.userData; ctx.clearRect(0, 0, c.width, c.height);
-  ctx.font = 'bold 28px Segoe UI'; const w = Math.min(c.width - 8, ctx.measureText(text).width + 26);
+  let { ctx, t, c } = s.userData;
+  ctx.font = 'bold 28px Segoe UI'; const need = Math.max(256, Math.ceil((ctx.measureText(text).width + 40) / 32) * 32);
+  if (need !== c.width) {   // grow the canvas (and the sprite) instead of squashing long names
+    c.width = need; t.dispose(); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; s.material.map = t; s.material.needsUpdate = true; s.userData.t = t;
+    s.scale.x = s.scale.y * need / c.height; ctx.font = 'bold 28px Segoe UI';
+  }
+  ctx.clearRect(0, 0, c.width, c.height); const w = Math.min(c.width - 8, ctx.measureText(text).width + 26);
   ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(c.width / 2 - w / 2, 8, w, 44, 20); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, c.width / 2, 31, c.width - 30); t.needsUpdate = true;
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, c.width / 2, 31); t.needsUpdate = true;
 }
 
 // ---------------- human model ----------------
@@ -181,6 +186,11 @@ function applyPose(M, p, k) {
 }
 
 // ---------------- navigation ----------------
+export const CARS = [-1.2, 1.2].map(sx => { const g = new THREE.Group(), c = '#9aa5b5';
+  B(g, 2.1, .1, 2.5, '#6b7280', 0, 0, 0); B(g, .07, 2.5, 2.5, c, -1.05, 0, 0); B(g, .07, 2.5, 2.5, c, 1.05, 0, 0); B(g, 2.1, 2.5, .07, '#b8c1cd', 0, 0, -1.25);
+  B(g, 2.1, .08, 2.5, '#e5e9f0', 0, 2.5, 0); B(g, 1.2, .03, .4, '#fffbe6', 0, 2.47, 0); B(g, .9, .05, .05, '#c7ced8', 0, 1, -1.2);
+  g.position.set(EX + sx, 0, EZ); g.userData.sx = sx; scene.add(g); return g; });
+const laneX = f => f % 2 ? EX - 1.0 : EX - 2.15, ST_LO = -2.55, ST_HI = 1.6;   // stairwell: bottom (z) on floor f, top lands on floor f+1
 const ENT_OUT = [{ x: BUS_STOP.x, z: BUS_STOP.z }, { x: ENT_X, z: Z1 + 4 }, { x: ENT_X, z: Z1 + .6 }];
 // ---- rails: people walk the corridor centre-lines, enter and leave rooms only through their door ----
 const RAILS = CORR.map(list => (list || []).map(([x0, z0, x1, z1]) => { const ax = Math.min(x0, x1), bx = Math.max(x0, x1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
@@ -242,10 +252,15 @@ export function routeBetween(from, to) {
   else if (from.spot) { const s = from.spot; f0 = s.f; pts.push({ x: s.ax, z: s.az, f: f0 }); cur = { x: s.ax, z: s.az }; }
   else { f0 = from.f; cur = { x: from.x, z: from.z }; }
   const f1 = to.outside ? 0 : to.spot ? to.spot.f : to.f;
-  if (f0 !== f1) {
-    navTo(pts, f0, cur, EX, EZ + 3.6);
-    pts.push({ x: EX, z: EZ, f: f0 }, { x: EX, z: EZ, f: f1, ride: true }, { x: EX, z: EZ + 3.6, f: f1 });
-    cur = { x: EX, z: EZ + 3.6 };
+  if (f0 !== f1 && Math.abs(f1 - f0) === 1 && Math.random() < .45) {   // one floor: often just take the stairs
+    const SX = laneX(Math.min(f0, f1));
+    if (f1 > f0) { navTo(pts, f0, cur, SX, ST_LO - .5); pts.push({ x: SX, z: ST_LO, f: f0 }, { x: SX, z: ST_HI, f: f1, stair: f0 }, { x: SX, z: ST_HI - .3, f: f1 }); cur = { x: SX, z: ST_HI - .3 }; }
+    else { navTo(pts, f0, cur, SX, ST_HI - .3); pts.push({ x: SX, z: ST_HI, f: f0 }, { x: SX, z: ST_LO, f: f1, stair: f1 }, { x: SX, z: ST_LO - .5, f: f1 }); cur = { x: SX, z: ST_LO - .5 }; }
+  } else if (f0 !== f1) {
+    const car = Math.random() < .5 ? 0 : 1, cx = EX + CARS[car].userData.sx;
+    navTo(pts, f0, cur, cx, EZ + 3.6);
+    pts.push({ x: cx, z: EZ + 1.6, f: f0 }, { x: cx, z: EZ, f: f0 }, { x: cx, z: EZ, f: f1, ride: true, car }, { x: cx, z: EZ + 1.6, f: f1 }, { x: cx, z: EZ + 3.6, f: f1 });
+    cur = { x: cx, z: EZ + 3.6 };
   }
   if (to.outside) { navTo(pts, 0, cur, ENT_X, Z1 + .6); pts.push({ x: ENT_X, z: Z1 + 4, f: 0 }, { x: BUS_STOP.x + rnd(-1, 1), z: BUS_STOP.z, f: 0, out: true }); }
   else if (to.spot) { const s = to.spot; navTo(pts, f1, cur, s.ax, s.az); pts.push({ x: s.x, z: s.z, f: f1, end: true }); }
@@ -295,16 +310,21 @@ class Walker {
       const wp = this.path[0];
       const ty = wp.f * FH + (wp.end ? (this.spot?.y || 0) : 0) + (wp.f === 0 && g.position.z > Z1 + .3 ? -.25 : 0);
       if (wp.ride) {
-        riding = true; const dy = ty - g.position.y;
-        g.position.y += Math.sign(dy) * Math.min(Math.abs(dy), 4 * dt);
-        if (Math.abs(dy) < .01) { this.path.shift(); this.f = wp.f; }
+        riding = true; const C = CARS[wp.car ?? 0], cy = C.position.y - g.position.y, U = C.userData;
+        if (U.who && U.who !== this && (U.who.gone || !U.who.path?.[0]?.ride)) U.who = null;   // stale lock
+        if (U.who && U.who !== this) { const o = U.who; if (Math.abs(o.g.position.y - g.position.y) < .05 && o.path[0].f === wp.f) { g.position.y = o.g.position.y; } return { walking: false, riding }; }   // wait, or ride along to the same floor
+        U.who = this;
+        if (Math.abs(cy) > .05) { C.position.y += Math.sign(-cy) * Math.min(Math.abs(cy), 5 * dt); return { walking: false, riding }; }   // car comes to fetch you first
+        const dy = ty - g.position.y;
+        g.position.y += Math.sign(dy) * Math.min(Math.abs(dy), 3 * dt); C.position.y = g.position.y;
+        if (Math.abs(dy) < .01) { this.path.shift(); this.f = wp.f; if (U.who === this) U.who = null; }
       } else {
         const dx = wp.x - g.position.x, dz = wp.z - g.position.z, d = Math.hypot(dx, dz), sp = speed * dt;
-        g.position.y += (ty - g.position.y) * Math.min(1, dt * 10);
+        if (wp.stair != null) g.position.y = (wp.stair + Math.max(0, Math.min(1, (ST_LO - g.position.z) / (ST_LO - ST_HI)))) * FH; else g.position.y += (ty - g.position.y) * Math.min(1, dt * 10);
         if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); dispatchEvent(new CustomEvent('cart-buy', { detail: { c: this.snack.c, who: this } })); } }
         else {
           const nx = g.position.x + dx / d * sp, nz = g.position.z + dz / d * sp;
-          const rad = wp.end ? -.01 : .14; if (!wp.ride && wallHit(wp.f, g.position.x, g.position.z, nx, nz, rad) && !inWall(wp.f, g.position.x, g.position.z, rad)) {
+          const rad = wp.end ? -.01 : .14; if (!wp.ride && wp.stair == null && !(this.path[1]?.stair != null) && wallHit(wp.f, g.position.x, g.position.z, nx, nz, rad) && !inWall(wp.f, g.position.x, g.position.z, rad)) {
             const lastLeg = (() => { let j = 0; while (j + 1 < this.path.length && this.path[j + 1].f === wp.f && !this.path[j + 1].ride && !this.path[j].end && !this.path[j].out && !this.path[j].board) j++; return j; })();
             const goal = this.path[lastLeg], leg = (!this._wallT || this.t > this._wallT) ? navPath(wp.f, g.position.x, g.position.z, goal.x, goal.z) : [];
             this._wallT = this.t + .5;
@@ -347,10 +367,34 @@ const SPA = {
   toilet: [['📱', '🚽', '🎮'], ['Lướt Tiktok tí', 'Đợi chút…', '']],
   wash: [['🧼', '💧'], ['Rửa tay sạch sẽ', '']],
 };
+// mood-tagged small talk: [emoji, line]
+const TALK = [
+  // vui
+  ['😄', 'Hôm nay trời đẹp ghê'], ['🥳', 'Tui vừa được tăng lương!'], ['😆', 'Tối qua xem phim cười muốn xỉu'], ['🤩', 'Cuối tuần đi Đà Lạt nè'],
+  ['😂', 'Con mèo nhà tui biết mở tủ lạnh rồi'], ['🙌', 'Fix xong bug 3 ngày!'], ['😋', 'Trưa nay ăn bún bò không?'], ['🎉', 'Sinh nhật sếp, có bánh kem đó'],
+  ['😎', 'Code tui chạy phát ăn ngay'], ['🥰', 'Crush rep tin nhắn rồi!!'], ['🤭', 'Biết gì chưa, phòng bên có đôi mới đó'],
+  // buồn / mệt
+  ['😢', 'Hôm qua mất ví trên xe buýt'], ['😮‍💨', 'Thứ hai dài như cả tuần'], ['🥲', 'Lương về rồi lương đi'], ['😴', 'Tối qua thức tới 3 giờ'],
+  ['😞', 'Bị reject PR lần thứ 4'], ['🤧', 'Điều hoà lạnh quá, cảm luôn rồi'], ['💔', 'Chia tay rồi… thôi làm việc'], ['🫠', 'Não tui tan chảy rồi'],
+  // giận / bực
+  ['😤', 'Ai lấy cái cốc của tui vậy?!'], ['😡', 'Máy in lại kẹt giấy!'], ['🙄', 'Họp mà không có agenda'], ['💢', 'Wifi lag như rùa'],
+  ['😠', 'Ai để đồ ăn trong tủ lạnh 2 tuần rồi?'], ['🤬', 'Merge conflict 200 dòng…'],
+  // lo lắng / bất ngờ
+  ['😰', 'Mai demo mà chưa xong gì'], ['😱', 'Lỡ xoá nhầm database test!'], ['😬', 'Sếp gọi riêng… lo quá'], ['😮', 'Ủa ai đậu xe trước cổng vậy?'],
+  ['🫣', 'Quên tắt mic lúc họp…'], ['🤯', 'Requirement đổi lần thứ 7'], ['😳', 'Gửi nhầm meme vào group công ty'],
+  // chuyện kể
+  ['📖', 'Hồi đó tui suýt làm ca sĩ đó'], ['🐶', 'Chó nhà tui ăn mất cái tai nghe'], ['🚕', 'Sáng nay tài xế chở nhầm sang quận 7'], ['👻', 'Tầng 4 tối có tiếng gõ phím…'],
+  ['🎣', 'Chủ nhật đi câu được con cá to bằng tay'], ['🍜', 'Quán phở đầu hẻm đóng cửa rồi, buồn ghê'], ['✈️', 'Tết này về quê ăn bánh chưng'],
+  ['🎮', 'Tối qua leo rank lên Kim Cương'], ['👶', 'Đứa nhỏ nhà tui mới biết đi'], ['🌧️', 'Mưa ngập tới đầu gối luôn'],
+  // tám chuyện / hằng ngày
+  ['☕', 'Cà phê sữa đá chân ái'], ['🤔', 'Trưa nay ăn gì đây ta?'], ['📱', 'Điện thoại còn 2% pin'], ['🛒', 'Sale 12.12 hết tiền rồi'],
+  ['🏃', 'Mai tui bắt đầu chạy bộ (lần thứ 10)'], ['💸', 'Còn 9 ngày nữa mới có lương'], ['📺', 'Phim mới ra hay lắm, xem chưa?'], ['🧘', 'Thở đều… bình tĩnh…'],
+  ['🌱', 'Cái cây trên bàn tui ra lá mới'], ['💬', 'Ê kể nghe chuyện này nè'], ['👀', 'Hóng hớt chút thôi'], ['🍵', 'Uống trà cho tỉnh'],
+];
 const PHRASES = {
-  crunch: ['Deadline dí quá!', 'Đang render…', 'Cứu tôi với 😭', 'Cố lên!!!', 'Còn 99%…', 'Không kịp mất!'],
-  work: ['Code chạy rồi!', 'Văn phòng xịn ghê', 'Hôm nay ổn áp', 'Họp xong rồi làm', 'Tăng lương đi sếp'],
-  idle: ['Rảnh quá trời', 'Đi chơi thôi!', 'Ai rủ cà phê?', 'Chill chút', 'Hết việc rồi~'],
+  crunch: ['Còn 5 phút nữa!!', 'Ai hiểu cảm giác này 😭', 'Cafe thứ 4 rồi', 'Đừng ai gọi tui', 'Deadline dí quá!', 'Đang render…', 'Cứu tôi với 😭', 'Cố lên!!!', 'Còn 99%…', 'Không kịp mất!'],
+  work: ['Tập trung nào 💪', 'Sắp xong rồi', 'Viết test đã', 'Uống nước cái', 'Review code giùm nha', 'Ticket này dễ', 'Ơ sao chạy được?', 'Commit thôi', 'Code chạy rồi!', 'Văn phòng xịn ghê', 'Hôm nay ổn áp', 'Họp xong rồi làm', 'Tăng lương đi sếp'],
+  idle: ['Ngồi đợi task mới…', 'Lướt tin tức chút', 'Ai cần giúp không?', 'Rảnh quá trời', 'Đi chơi thôi!', 'Ai rủ cà phê?', 'Chill chút', 'Hết việc rồi~'],
   hot: ['Nóng quá 🥵', 'Bật điều hoà đi!'], dark: ['Ai tắt điện vậy?!', 'Tối thui 😱'],
 };
 // pose per activity
@@ -681,7 +725,7 @@ export class Employee extends Person {
       if (act === 'desk') {
         if (crunch) this.say(pick(['😫', '🔥', '💦', '⏰']), Math.random() < .5 ? pick(PHRASES.crunch) : '', 4);
         else if (env.hot) this.say('🥵', pick(PHRASES.hot)); else this.say(pick(['💡', '💰', '📈', '✅', '🙂']), Math.random() < .3 ? pick(PHRASES.work) : '', 3);
-      } else if (act === 'chat') this.say(pick(['💬', '😂', '👍', '🤔', '😄', '🙌', '😮']), Math.random() < .3 ? pick(['Haha thật á?', 'Chuẩn luôn!', 'Trời ơi 😂', 'Tối nay đi ăn không?', 'Sếp tới kìa!', 'Deadline sao rồi?']) : '', 3);
+      } else if (act === 'chat') this.say(...(Math.random() < .55 ? pick(TALK) : [pick(['💬', '😂', '👍', '🤔', '😄', '🙌', '😮']), pick(['Haha thật á?', 'Chuẩn luôn!', 'Trời ơi 😂', 'Tối nay đi ăn không?', 'Sếp tới kìa!', 'Deadline sao rồi?', 'Kể tiếp đi!', 'Rồi sao nữa?', 'Hả thiệt hông?', ''])]), 3.5);
       else if (SPA[act] && Math.random() < .7) this.say(pick(SPA[act][0]), pick(SPA[act][1]), 3.5);
       else if (act) this.say(ACT[act]?.icon || '🙂', act === 'pet' ? '' : Math.random() < .2 ? pick(PHRASES.idle) : '', 3);
     }

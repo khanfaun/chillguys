@@ -2,10 +2,11 @@
 import { THREE } from './core.js';
 
 const CELL = 0.35, R = 0.2;              // cell size, body radius (inflation)
-let GX0 = -40, GZ0 = -26, NX = 1, NZ = 1;
+let GX0 = -40, GZ0 = -26, NX = 1, NZ = 1, BX0 = -1e9, BZ0 = -1e9, BX1 = 1e9, BZ1 = 1e9;
 const floors = [];                        // f -> { sources: Map(key -> boxes[]), grid: Uint8Array, dirty }
 
 export function navInit(x0, z0, x1, z1, nf) {
+  BX0 = x0; BZ0 = z0; BX1 = x1; BZ1 = z1;
   GX0 = x0 - 1; GZ0 = z0 - 1; NX = Math.ceil((x1 - x0 + 2) / CELL); NZ = Math.ceil((z1 - z0 + 8) / CELL);
   for (let f = 0; f < nf; f++) floors[f] = { sources: new Map(), grid: new Uint8Array(NX * NZ), dirty: true };
 }
@@ -40,6 +41,10 @@ function rebuild(F) {
     const j0 = Math.max(0, Math.floor((z0 - R - GZ0) / CELL)), j1 = Math.min(NZ - 1, Math.floor((z1 + R - GZ0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * NX + i] = 1;
   }
+  // nothing outside the building's outer walls is walkable (only the street side of the ground floor)
+  const fi = floors.indexOf(F);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = GX0 + (i + .5) * CELL, z = GZ0 + (j + .5) * CELL;
+    if (x < BX0 + .15 || x > BX1 - .15 || z < BZ0 + .15 || (fi > 0 && z > BZ1 - .15)) g[j * NX + i] = 1; }
   F.dirty = false;
 }
 const ci = x => Math.max(0, Math.min(NX - 1, Math.floor((x - GX0) / CELL)));

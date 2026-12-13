@@ -3,7 +3,7 @@ import { demoSnapshot } from './demo.js';
 import { tauriSnapshot, iconURL } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
-import { Employee, Staff, Pet, people, pickables, ROLES, coColor, ACT } from './people.js';
+import { Employee, Staff, Pet, people, pickables, ROLES, coColor, ACT, CARS } from './people.js';
 import { WX, TYPES as WTYPES, set as wxSet, onChange as wxOn, weatherTick, fetchReal, locateMe, searchCity, useCity, strikes as wxStrikes } from './weather.js';
 import { dayNight, updateWorld, dish, acFans, CARTS, fireTruck, busState, ambulance, ambState, storagePile } from './world.js';
 
@@ -978,6 +978,7 @@ renderer.setAnimationLoop(() => {
   fireAnim(t);
   hudT += dt; if (hudT > .5) { hudT = 0; renderHUD(); }
   followTick(dt);
+  for (const c of CARS) c.visible = view === NF || c.position.y < view * FH + 1;
   if (camFly) { camFly.t = Math.min(1, camFly.t + dt / .8); const e = camFly.t * camFly.t * (3 - 2 * camFly.t); if (camFly.tTo) controls.target.lerpVectors(camFly.tFrom, camFly.tTo, e); const o = camFly.from.clone().lerp(camFly.to, e); o.setLength(camFly.from.length() + (camFly.to.length() - camFly.from.length()) * e); cam.position.copy(controls.target).add(o); if (camFly.t >= 1) camFly = null; }
   if (fly) {
     fly.t += dt; const off = cam.position.clone().sub(controls.target);
@@ -1561,11 +1562,11 @@ const actOf = e => e.seated ? (e.spot === e.desk ? 'desk' : e.spot?.act) : e.cha
 const empDot = e => logoHTML(e.p?.co || e.p?.key || '');
 const ACT_TXT = { desk: 'Đang làm việc', chat: 'Đang tán gẫu', meeting: 'Đang họp', coffee: 'Uống cà phê', eat: 'Đang ăn', sleep: 'Đang ngủ', toilet: 'Đi vệ sinh', wash: 'Rửa tay', sauna: 'Xông hơi', massage: 'Mát-xa', read: 'Đọc sách', console: 'Chơi game', movie: 'Xem phim', sing: 'Hát karaoke', bench: 'Ngồi nghỉ', wait: 'Ngồi chờ', brew: 'Pha cà phê', water: 'Uống nước', vend: 'Mua nước', lift: 'Tập tạ', bike: 'Đạp xe', yoga: 'Tập yoga', dance: 'Nhảy', arcade: 'Chơi arcade', petplay: 'Chơi với thú cưng', print: 'In tài liệu' };
 function followPerson(p) {
-  if (!p) return; follow = p; followT = 0; showCard(null);
+  if (!p) return; follow = p; follow.approach = true; followT = 0; showCard(null);
   const f = p.floorNow ? p.floorNow() : 0; if (view !== NF && f !== view) setView(f);
   agentCard(); $('card').style.display = 'block';
 }
-function stopFollow() { if (!follow) return; follow = null; if (!cardRoom) $('card').style.display = 'none'; }
+function stopFollow() { if (!follow) return; follow = null; controls.minDistance = 18; if (!cardRoom) $('card').style.display = 'none'; }
 function agentCard() {
   const e = follow; if (!e) return;
   const c = $('card'); c.dataset.agent = '1';
@@ -1593,7 +1594,8 @@ function followTick(dt) {
   follow.g.getWorldPosition(_fv); _fv.y += .8;
   const k = Math.min(1, dt * 4), dx = (_fv.x - controls.target.x) * k, dy = (_fv.y - controls.target.y) * k, dz = (_fv.z - controls.target.z) * k;
   controls.target.x += dx; controls.target.y += dy; controls.target.z += dz; cam.position.x += dx; cam.position.y += dy; cam.position.z += dz;
-  if (!camFly && cam.position.distanceTo(controls.target) > 40) { const o = cam.position.clone().sub(controls.target).setLength(Math.max(26, cam.position.distanceTo(controls.target) - 60 * dt)); cam.position.copy(controls.target).add(o); }
+  controls.minDistance = 4;
+  if (follow.approach && !camFly) { const D = cam.position.distanceTo(controls.target); if (D <= 30) follow.approach = false; else { const o = cam.position.clone().sub(controls.target).setLength(Math.max(26, cam.position.distanceTo(controls.target) - 60 * dt)); cam.position.copy(controls.target).add(o); } }
   const f = follow.floorNow?.() ?? 0; if (view !== NF && f !== view && !follow.path?.[0]?.ride) setView(f);
   followT += dt; if (followT > .5) { followT = 0; agentCard(); }
 }
