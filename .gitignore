@@ -1,0 +1,5 @@
+save.json
+.icons/
+.claude/
+node_modules/
+*.log

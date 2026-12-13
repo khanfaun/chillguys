@@ -1,0 +1,97 @@
+// Navigation grid per floor: furniture & walls are rasterised into blocked cells, people path with A*.
+import { THREE } from './core.js';
+
+const CELL = 0.35, R = 0.2;              // cell size, body radius (inflation)
+let GX0 = -40, GZ0 = -26, NX = 1, NZ = 1;
+const floors = [];                        // f -> { sources: Map(key -> boxes[]), grid: Uint8Array, dirty }
+
+export function navInit(x0, z0, x1, z1, nf) {
+  GX0 = x0 - 1; GZ0 = z0 - 1; NX = Math.ceil((x1 - x0 + 2) / CELL); NZ = Math.ceil((z1 - z0 + 8) / CELL);
+  for (let f = 0; f < nf; f++) floors[f] = { sources: new Map(), grid: new Uint8Array(NX * NZ), dirty: true };
+}
+const _b = new THREE.Box3();
+/** collect obstacle footprints (world xz) from a group's meshes; call before bake() */
+export function boxesOf(group, floorY) {
+  group.updateMatrixWorld(true);
+  const out = [];
+  group.traverse(o => {
+    if (!o.isMesh || o.userData.room || o.userData.noNav) return;
+    if (o.material && o.material.visible === false) return;
+    _b.setFromObject(o);
+    const lo = _b.min.y - floorY, hi = _b.max.y - floorY;
+    if (hi < 0.14 || lo > 1.6) return;                       // floors, rugs, hung art
+    if (_b.max.x - _b.min.x > 60 && _b.max.z - _b.min.z > 30) return; // slabs
+    out.push([_b.min.x, _b.min.z, _b.max.x, _b.max.z]);
+  });
+  return out;
+}
+export function navSet(f, key, boxes) { const F = floors[f]; if (!F) return; F.sources.set(key, boxes); F.dirty = true; }
+
+function rebuild(F) {
+  const g = F.grid; g.fill(0);
+  for (const boxes of F.sources.values()) for (const [x0, z0, x1, z1] of boxes) {
+    const i0 = Math.max(0, Math.floor((x0 - R - GX0) / CELL)), i1 = Math.min(NX - 1, Math.floor((x1 + R - GX0) / CELL));
+    const j0 = Math.max(0, Math.floor((z0 - R - GZ0) / CELL)), j1 = Math.min(NZ - 1, Math.floor((z1 + R - GZ0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) g[j * NX + i] = 1;
+  }
+  F.dirty = false;
+}
+const ci = x => Math.max(0, Math.min(NX - 1, Math.floor((x - GX0) / CELL)));
+const cj = z => Math.max(0, Math.min(NZ - 1, Math.floor((z - GZ0) / CELL)));
+const cx = i => GX0 + (i + .5) * CELL, cz = j => GZ0 + (j + .5) * CELL;
+
+function nearestFree(g, i, j) {
+  if (!g[j * NX + i]) return [i, j];
+  for (let r = 1; r < 10; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+    const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
+    if (!g[b * NX + a]) return [a, b];
+  }
+  return [i, j];
+}
+function los(g, x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / (CELL * .5));
+  for (let k = 1; k < n; k++) { const t = k / n; if (g[cj(z0 + (z1 - z0) * t) * NX + ci(x0 + (x1 - x0) * t)]) return false; }
+  return true;
+}
+// binary heap A*
+let G = new Float32Array(1), Fs = new Float32Array(1), P = new Int32Array(1), C = new Uint8Array(1);
+export function navPath(f, x0, z0, x1, z1) {
+  const F = floors[f]; if (!F) return [{ x: x1, z: z1 }];
+  if (F.dirty) rebuild(F);
+  const g = F.grid, N = NX * NZ;
+  if (G.length !== N) { G = new Float32Array(N); Fs = new Float32Array(N); P = new Int32Array(N); C = new Uint8Array(N); }
+  const [si, sj] = nearestFree(g, ci(x0), cj(z0)), [ti, tj] = nearestFree(g, ci(x1), cj(z1));
+  if (los(g, cx(si), cz(sj), cx(ti), cz(tj)) && !g[sj * NX + si]) return [{ x: x1, z: z1 }];
+  G.fill(1e9); C.fill(0);
+  const s = sj * NX + si, t = tj * NX + ti, heap = [s];
+  const h = k => { const dx = Math.abs(k % NX - ti), dz = Math.abs(((k / NX) | 0) - tj); return Math.max(dx, dz) + .414 * Math.min(dx, dz); };
+  G[s] = 0; Fs[s] = h(s); P[s] = -1;
+  const push = k => { heap.push(k); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (Fs[heap[p]] <= Fs[heap[i]]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && Fs[heap[l]] < Fs[heap[m]]) m = l; if (r < heap.length && Fs[heap[r]] < Fs[heap[m]]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  let found = false, it = 0, best = s, bh = 1e9;
+  while (heap.length && it++ < 40000) {
+    const k = pop(); if (C[k]) continue; C[k] = 1; if (k === t) { found = true; break; }
+    { const hk = h(k); if (hk < bh) { bh = hk; best = k; } }
+    const i = k % NX, j = (k / NX) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
+      const n = b * NX + a; if (g[n] || C[n]) continue;
+      if (di && dj && (g[j * NX + a] || g[b * NX + i])) continue;   // no corner cutting
+      const ng = G[k] + (di && dj ? 1.414 : 1);
+      if (ng < G[n]) { G[n] = ng; Fs[n] = ng + h(n); P[n] = k; push(n); }
+    }
+  }
+  // unreachable target: walk to the closest reachable cell instead of cutting through walls
+  const end = found ? t : best;
+  if (!found && end === s) return [];
+  if (!found) { x1 = cx(end % NX); z1 = cz((end / NX) | 0); }
+  const raw = []; for (let k = end; k !== -1; k = P[k]) raw.push([cx(k % NX), cz((k / NX) | 0)]); raw.reverse();
+  // string pulling
+  const out = []; let ax = x0, az = z0, last = 0;
+  for (let i = 1; i < raw.length; i++) if (!los(g, ax, az, raw[i][0], raw[i][1])) { const [px, pz] = raw[i - 1]; out.push({ x: px, z: pz }); ax = px; az = pz; }
+  out.push({ x: x1, z: z1 });
+  return out;
+}
+export function isFree(f, x, z) { const F = floors[f]; if (!F) return true; if (F.dirty) rebuild(F); return !F.grid[cj(z) * NX + ci(x)]; }
+export const _navFloors = floors;
