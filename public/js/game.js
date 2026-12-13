@@ -4,8 +4,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
-import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
 import { tauriSnapshot } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
@@ -582,13 +580,15 @@ function setRing(e, v) {
   if (!e.ring) { e.ring = ringSprite(); e.ring.position.y = 2.6; e.g.add(e.ring); }
   e.ring.visible = true; if (Math.abs((e.ring.userData.v || 0) - v) > .02) { e.ring.userData.v = v; drawRing(e.ring, v); }
 }
-const pops = [];
+const pops = [], popPool = [];
 function cashPop(e, amt, at) {
   if (pops.length > 30 || (e && (!e.g.visible || e.floorNow() !== view))) return;
-  const c = document.createElement('canvas'); c.width = 160; c.height = 48; const ctx = c.getContext('2d');
+  // pooled: reuse the same few sprites/canvases (creating a texture per pop churned ~15 GPU textures a second)
+  let s = popPool.pop();
+  if (!s) { const c = document.createElement('canvas'); c.width = 160; c.height = 48; s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.userData.c = c; }
+  const ctx = s.userData.c.getContext('2d'); ctx.clearRect(0, 0, 160, 48);
   ctx.font = 'bold 34px Segoe UI'; ctx.fillStyle = '#16a34a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.textAlign = 'center';
-  ctx.strokeText('+$' + fmt(amt), 80, 36); ctx.fillText('+$' + fmt(amt), 80, 36);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  ctx.strokeText('+$' + fmt(amt), 80, 36); ctx.fillText('+$' + fmt(amt), 80, 36); s.material.map.needsUpdate = true; s.material.opacity = 1;
   s.scale.set(1.6, .48, 1); s.position.copy(at || e.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))); s.renderOrder = 40; scene.add(s); pops.push({ s, life: 1.6 });
 }
 // rooms with people at their desks earn; a happy, full room gets the energy buff (+30%)
@@ -774,7 +774,7 @@ const lightsOff = () => { const h = hourNow(); return h < 7 || h >= 18.6 || CLOC
 let dn = dayNight(1, lightsOff()), dnT = 0, hudT = 0, signT = 0;
 const clock = new THREE.Clock();
 // ---- performance: frame cap (lower when you're away / in screensaver), adaptive resolution
-const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 2048 }, high: { fps: 0, pr: 1.5, sh: 4096 } };
+const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 1536 }, high: { fps: 0, pr: 1.5, sh: 2048 } };
 // screensaver: draw the building only, without names, company signs, speech bubbles, cash pops, auras, spotlight…
 // (hidden just for the render, then restored, so the game's own show/hide logic is untouched)
 const zenTmp = [];
@@ -792,11 +792,19 @@ function tiltRender() {
   const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
   if (!composer) {
     composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
-    tiltH = new ShaderPass(HorizontalTiltShiftShader); tiltV = new ShaderPass(VerticalTiltShiftShader);
+    const mk = (dx, dy) => ({ uniforms: { tDiffuse: { value: null }, d: { value: 1 / 512 }, r: { value: .5 }, band: { value: .28 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float d, r, band; varying vec2 vUv;
+        void main(){ float k = smoothstep(0.0, 0.5 - band, abs(r - vUv.y) - band) * d; vec2 o = vec2(${dx}, ${dy}) * k;
+          vec4 s = texture2D(tDiffuse, vUv) * .2270270270;
+          s += (texture2D(tDiffuse, vUv + o * 1.3846153846) + texture2D(tDiffuse, vUv - o * 1.3846153846)) * .3162162162;
+          s += (texture2D(tDiffuse, vUv + o * 3.2307692308) + texture2D(tDiffuse, vUv - o * 3.2307692308)) * .0702702703;
+          gl_FragColor = s; }` });
+    tiltH = new ShaderPass(mk('1.0', '0.0')); tiltV = new ShaderPass(mk('0.0', '1.0'));
     composer.addPass(tiltH); composer.addPass(tiltV); composer.addPass(new OutputPass());
   }
   if (composer._w !== w * pr || composer._h !== h) { composer._w = w * pr; composer._h = h; composer.setPixelRatio(pr); composer.setSize(w, h);
-    tiltH.uniforms.h.value = 2.8 / (w * pr); tiltV.uniforms.v.value = 2.8 / (h * pr); tiltH.uniforms.r.value = tiltV.uniforms.r.value = .5; }
+    tiltH.uniforms.d.value = 2 / (w * pr); tiltV.uniforms.d.value = 2 / (h * pr); }
   composer.render();
 }
 // GPU time of the game's own frames (WebGL timer query), turned into "% of GPU" = GPU-ms per second / 10
@@ -877,7 +885,7 @@ renderer.setAnimationLoop(() => {
   fxTick(dt, now);
   updateBuilding(t, { ok: !blackout, cpu: T.cpu || 0 });
   updateWorld(dt, t, T);
-  for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.life -= dt; p.s.position.y += dt * 1.2; p.s.material.opacity = Math.min(1, p.life); if (p.life <= 0) { scene.remove(p.s); p.s.material.map.dispose(); pops.splice(i, 1); } }
+  for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.life -= dt; p.s.position.y += dt * 1.2; p.s.material.opacity = Math.min(1, p.life); if (p.life <= 0) { scene.remove(p.s); popPool.push(p.s); pops.splice(i, 1); } }
   weatherTick(dt); dnT += dt; if (dnT > .1) { dnT = 0; dn = dayNight(blackout ? .4 : S._saving ? .7 : 1, lightsOff()); otLights(); }
   signT += dt; if (signT > .1) { signT = 0; signTick(now); }
   fireAnim(t);
@@ -1271,7 +1279,7 @@ setInterval(() => {
     else if (P._hid) sf.style.display = '';
     draw();
   };
-  const st = document.createElement('style'); st.textContent = `#perfP{position:fixed;top:52px;right:10px;z-index:12;display:none;width:250px;background:rgba(17,24,39,.85);backdrop-filter:blur(12px);border:1px solid #ffffff1f;border-radius:14px;padding:12px;color:#e5e7eb;font-size:12px;box-shadow:0 8px 24px #0006}
+  const st = document.createElement('style'); st.textContent = `#perfP{position:fixed;top:52px;right:10px;z-index:12;display:none;width:250px;background:rgba(17,24,39,.85);backdrop-filter:none;border:1px solid #ffffff1f;border-radius:14px;padding:12px;color:#e5e7eb;font-size:12px;box-shadow:0 8px 24px #0006}
   #perfP.on{display:block}#perfP .big{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}#perfP .big b{font-size:28px;font-weight:700}#perfP .big span{color:#9ca3af}
   #perfP .pbars{display:flex;gap:10px;justify-content:space-around;margin:4px 0 10px}#perfP .pb{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}#perfP .pb .t{width:26px;height:80px;border-radius:7px;background:#ffffff14;position:relative;overflow:hidden}#perfP .pb .t i{position:absolute;left:0;right:0;bottom:0;border-radius:7px;transition:height .6s}#perfP .pb b{font-size:12px}#perfP .pb span{font-size:10px;color:#9ca3af}#perfP .who{font-size:11px;color:#9ca3af;margin-bottom:2px}
   #perfP canvas{width:100%;height:40px;display:block;margin-bottom:8px;border-radius:6px;background:#ffffff0d}

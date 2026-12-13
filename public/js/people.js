@@ -31,7 +31,7 @@ function canvasSprite(w, h) {
 }
 function drawBubble(s, icon, text) {
   const { ctx, t, c } = s.userData; ctx.clearRect(0, 0, c.width, c.height);
-  if (!icon && !text) { s.visible = false; t.dispose(); return; }
+  if (!icon && !text) { s.visible = false; return; }
   s.visible = true;
   ctx.font = 'bold 26px Segoe UI';
   const tw = text ? Math.min(300, ctx.measureText(text).width) : 0;
@@ -246,7 +246,18 @@ class Walker {
         const dx = wp.x - g.position.x, dz = wp.z - g.position.z, d = Math.hypot(dx, dz), sp = speed * dt;
         g.position.y += (ty - g.position.y) * Math.min(1, dt * 10);
         if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); } }
-        else { g.position.x += dx / d * sp; g.position.z += dz / d * sp; g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 12)); walking = true; }
+        else {
+          const nx = g.position.x + dx / d * sp, nz = g.position.z + dz / d * sp;
+          if (!this._replanT || this.t > this._replanT) {
+            const lastLeg = (() => { let j = 0; while (j + 1 < this.path.length && this.path[j + 1].f === wp.f && !this.path[j + 1].ride && !this.path[j].end && !this.path[j].out && !this.path[j].board) j++; return j; })();
+            const goal = this.path[lastLeg], nearGoal = Math.hypot(goal.x - nx, goal.z - nz) < 1.3;
+            if (!nearGoal && isFree(wp.f, g.position.x, g.position.z) && !isFree(wp.f, nx, nz)) {
+              this._replanT = this.t + .6;
+              const leg = navPath(wp.f, g.position.x, g.position.z, goal.x, goal.z).map(q => ({ x: q.x, z: q.z, f: wp.f }));
+              if (leg.length) { Object.assign(leg[leg.length - 1], goal, { x: leg[leg.length - 1].x, z: leg[leg.length - 1].z }); this.path.splice(0, lastLeg + 1, ...leg); return { walking: true, riding: false }; } else { this.path = []; return { walking: false, riding: false }; }
+            }
+          }
+          g.position.x = nx; g.position.z = nz; g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 12)); walking = true; }
       }
       if (!this.path.length && this.spot) this.seated = true;
     } else if (this.spot) { this.g.rotation.y = lerpAngle(this.g.rotation.y, this.spot.ry, Math.min(1, dt * 8)); this.seated = true; }
@@ -353,13 +364,13 @@ class Person extends Walker {
     for (const m of [this.M.P.spine]) m.traverse(o => { if (o.isMesh) { o.userData.person = this; pickables.push(o); } });
     people.add(this);
   }
-  say(icon, text = '', dur = 4) { const k = icon + '|' + text; if (k !== this._b && this.t < (this._sayLock || 0) && dur < 4) return; if (k !== this._b) this._sayLock = this.t + 2.5; if (k !== this._b) { drawBubble(this.bubble, icon, text); this._b = k; } this.bubbleUntil = this.t + dur; }
+  say(icon, text = '', dur = 4) { const k = icon + '|' + text; if (k === this._b) { this.bubbleUntil = Math.max(this.bubbleUntil || 0, this.t + dur); return; } if (this.t < (this._sayLock || 0) && dur < 6) return; this._sayLock = this.t + 4; if (k !== this._b) { drawBubble(this.bubble, icon, text); this._b = k; } this.bubbleUntil = this.t + dur; }
   animate(dt, act, walking, riding, opt = {}) {
     // LOD: hidden people skip posing entirely; far ones re-pose a few times a second
     this._lodAcc = (this._lodAcc || 0) + dt;
     if (this.bubbleUntil && this.t > this.bubbleUntil) { this.bubbleUntil = 0; this._b = ''; drawBubble(this.bubble, '', ''); }
     if (!this.g.visible && this._posed) return;
-    const d2 = this.g.position.distanceToSquared(cam.position), step = d2 > 12100 ? .1 : d2 > 4900 ? .05 : 0;
+    const step = 0;
     if (this._lodAcc < step) return;
     dt = this._lodAcc; this._lodAcc = 0; this._posed = true;
     const p = POSE0();
