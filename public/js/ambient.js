@@ -221,14 +221,14 @@ function addFiles(list) {
 
 // ---------------- UI ----------------
 const css = document.createElement('style'); css.textContent = `
-#ambP{position:fixed;top:50px;right:10px;width:330px;max-height:calc(100vh - 70px);overflow:auto;display:none;z-index:12;background:rgba(22,26,40,.94);color:#eef;border:1px solid #ffffff22;border-radius:14px;padding:12px;box-shadow:0 10px 30px #0008;font:13px Segoe UI,sans-serif;backdrop-filter:blur(8px)}
+#ambP{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1100px,94vw);height:min(86vh,900px);box-sizing:border-box;padding:18px 20px!important;overflow:auto;display:none;z-index:12;background:rgba(22,26,40,.94);color:#eef;border:1px solid #ffffff22;border-radius:14px;padding:12px;box-shadow:0 10px 40px #000a,0 0 0 100vmax #0006;font:13px Segoe UI,sans-serif;backdrop-filter:blur(8px)}
 #ambP.on{display:block}#ambP h3{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:15px}
 #ambP .pre{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}#ambP .pre button,#ambP .tools button{background:#ffffff14;border:1px solid #ffffff26;color:inherit;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:12px}
 #ambP .pre button:hover,#ambP .tools button:hover{background:#7896ff44}
-#ambP .ch{display:grid;grid-template-columns:34px 1fr 96px;align-items:center;gap:6px;padding:4px 6px;border-radius:9px;margin:2px 0}
-#ambP .ch.on{background:#7896ff26}#ambP .gh{margin:10px 0 3px;font-weight:700;opacity:.75;font-size:12px}#ambP .ch.wxon{background:#4cc9f01c}#ambP .wxr{display:flex;gap:6px;align-items:center;margin:0 0 10px;cursor:pointer}#ambP .ch .ic{width:32px;height:32px;border-radius:9px;border:1px solid #ffffff26;background:#ffffff10;cursor:pointer;font-size:17px}
+#ambP .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 10px}#ambP .gh{grid-column:1/-1}#ambP h3{font-size:19px!important}#ambP .ch{border:1px solid #ffffff12;display:grid;grid-template-columns:40px 1fr 96px;padding:6px 8px!important;align-items:center;gap:6px;padding:4px 6px;border-radius:9px;margin:2px 0}
+#ambP .ch.on{background:#7896ff26}#ambP .gh{margin:10px 0 3px;font-weight:700;opacity:.75;font-size:12px}#ambP .ch.wxon{background:#4cc9f01c}#ambP .wxr{display:flex;gap:6px;align-items:center;margin:0 0 10px;cursor:pointer}#ambP .ch .ic{width:38px;height:38px;font-size:20px!important;border-radius:9px;border:1px solid #ffffff26;background:#ffffff10;cursor:pointer;font-size:17px}
 #ambP .ch.on .ic{background:#7896ff66;border-color:#a8baff}#ambP input[type=range]{width:96px;accent-color:#8ea6ff}
-#ambP .tools{display:flex;gap:6px;margin-top:10px;align-items:center}#ambP .mv{display:flex;align-items:center;gap:8px;margin:0 0 10px}#ambP .mv input{flex:1;width:auto}
+#ambP .tools{display:flex;gap:6px;margin-top:10px;align-items:center}#ambP .mv{display:flex;align-items:center;gap:8px;margin:0 0 10px;max-width:420px}#ambP .pre button{padding:6px 12px!important;font-size:13px!important}#ambP .mv input{flex:1;width:auto}
 #ambP .eq{display:inline-flex;gap:2px;height:12px;align-items:flex-end;margin-left:6px}#ambP .eq i{width:3px;background:#8ea6ff;animation:ambEq .9s infinite ease-in-out alternate}#ambP .eq i:nth-child(2){animation-delay:.3s}#ambP .eq i:nth-child(3){animation-delay:.6s}
 @keyframes ambEq{from{height:3px}to{height:12px}}`;
 document.head.append(css);
@@ -241,8 +241,9 @@ function render() {
   <div class="mv">🔊<input type="range" min="0" max="1" step=".01" value="${state.master}" data-master></div>
   <label class="wxr"><input type="checkbox" data-wx ${state.wx ? 'checked' : ''}> 🌦️ Nghe âm thanh thời tiết hiện tại</label>
   <div class="pre">${PRESETS.map((p, i) => `<button data-pre="${i}">${p.name}</button>`).join('')}</div>
-  ${CH.map((c, i) => `${CH[i - 1]?.g !== c.g ? `<div class="gh">${GROUPS[c.g]}</div>` : ''}<div class="ch ${state.on[c.id] ? 'on' : live[c.id] ? 'wxon' : ''}"><button class="ic" data-t="${c.id}" title="Bật/tắt">${c.icon}</button><span>${c.name}${W[c.id] && state.wx ? ' <small title="Đang phát theo thời tiết">🌦️</small>' : ''}</span><input type="range" min="0" max="1" step=".01" value="${state.vol[c.id] ?? .5}" data-v="${c.id}"></div>`).join('')}
+  <div class="list">${CH.map((c, i) => `${CH[i - 1]?.g !== c.g ? `<div class="gh">${GROUPS[c.g]}</div>` : ''}<div class="ch ${state.on[c.id] ? 'on' : live[c.id] ? 'wxon' : ''}"><button class="ic" data-t="${c.id}" title="Bật/tắt">${c.icon}</button><span>${c.name}${W[c.id] && state.wx ? ' <small title="Đang phát theo thời tiết">🌦️</small>' : ''}</span><input type="range" min="0" max="1" step=".01" value="${state.vol[c.id] ?? .5}" data-v="${c.id}"></div>`).join('')}
   ${files.map((f, i) => `<div class="ch ${f.on ? 'on' : ''}"><button class="ic" data-ft="${i}">🎧</button><span title="${f.name}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><input type="range" min="0" max="1" step=".01" value="${f.g.gain.value}" data-fv="${i}"></div>`).join('')}
+  </div>
   <div class="tools"><button data-add>➕ Thêm file của bạn</button><button data-stop>⏹ Tắt hết</button></div>`;
 }
 P.addEventListener('click', e => {
@@ -271,3 +272,4 @@ export function mountAmbient(before) {
   const resume = () => { removeEventListener('pointerdown', resume, true); removeEventListener('keydown', resume, true); unlocked = true; sync(); render(); };
   addEventListener('pointerdown', resume, true); addEventListener('keydown', resume, true);
 }
+addEventListener('keydown', e => { if (e.key === 'Escape') P.classList.remove('on'); });
