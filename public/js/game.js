@@ -182,6 +182,8 @@ function logoOf(co) {
   if (!o.tried && c?.icon) { o.tried = true; const im = new Image(); im.onload = () => { o.img = im; o.ok = true; for (const r of leasesOf(co)) drawSign(r); }; im.src = iconURL(co); }
   return o;
 }
+// a logo that arrives after the room sign was painted: repaint those signs now
+addEventListener('appcorp-icon', e => { const co = e.detail, c = COS.get(co); if (c) c.icon = true; const o = logoImg.get(co); if (o) o.tried = false; logoOf(co); });
 const logoHTML = co => COS.get(co)?.icon ? `<img src="${iconURL(co)}" style="width:18px;height:18px;vertical-align:-4px;border-radius:4px">` : `<span class="dot" style="display:inline-block;background:${coColor(co)}"></span>`;
 // company sign floating over every rented room
 const signs = new Map();
@@ -693,7 +695,25 @@ $('names').checked = S.names; $('names').onchange = e => { S.names = e.target.ch
 $('shadows').checked = S.shadows; $('shadows').onchange = e => { S.shadows = e.target.checked; saveSettings(); renderer.shadowMap.enabled = S.shadows && S.perf !== 'eco'; scene.traverse(o => o.material && (o.material.needsUpdate = true)); };
 $('setBtn').onclick = () => $('setM').style.display = 'grid';
 let resetting = false;
-$('reset').onclick = async () => { if (!confirm('Xoá toàn bộ tiến trình chơi và chơi lại từ đầu?')) return; resetting = true; localStorage.removeItem('appcorpGame'); localStorage.removeItem('appcorpClock'); await fetch('/api/save', { method: 'POST', body: 'null' }).catch(() => {}); location.reload(); };
+// styled confirm dialog (instead of the browser's plain confirm box)
+function askConfirm({ icon = '⚠️', title, text, ok = 'Đồng ý', cancel = 'Huỷ', danger = false }) {
+  return new Promise(done => {
+    const m = document.createElement('div'); m.className = 'modal askM'; m.style.cssText = 'display:grid;z-index:9000';
+    m.innerHTML = `<div class="box" style="width:min(420px,92vw);text-align:center">
+      <div style="font-size:46px;line-height:1;margin:6px 0 10px">${icon}</div>
+      <h2 style="justify-content:center;margin:0 0 8px">${title}</h2>
+      <p style="opacity:.8;margin:0 0 20px;line-height:1.5">${text}</p>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn" data-a="0" style="min-width:120px;justify-content:center">${cancel}</button>
+        <button class="btn askOk${danger ? ' danger' : ''}" data-a="1" style="min-width:120px;justify-content:center"><b>${ok}</b></button>
+      </div></div>`;
+    const end = v => { m.remove(); removeEventListener('keydown', key); done(v); };
+    const key = e => { if (e.key === 'Escape') end(false); if (e.key === 'Enter') end(true); };
+    m.onclick = e => { if (e.target === m) end(false); const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); };
+    addEventListener('keydown', key); document.body.appendChild(m); m.querySelector('[data-a="0"]').focus();
+  });
+}
+$('reset').onclick = async () => { if (!await askConfirm({ icon: '🏚️', title: 'Chơi lại từ đầu?', text: 'Toàn bộ tòa nhà, tiền, công ty đang thuê và tiến độ nhiệm vụ sẽ bị <b>xoá vĩnh viễn</b>. Không thể hoàn tác.', ok: 'Xoá & chơi lại', cancel: 'Giữ lại', danger: true })) return; resetting = true; localStorage.removeItem('appcorpGame'); localStorage.removeItem('appcorpClock'); await fetch('/api/save', { method: 'POST', body: 'null' }).catch(() => {}); location.reload(); };
 
 // ---------------- camera / picking ----------------
 let fly = null;

@@ -67,3 +67,8 @@ body.zen #zenFloor{opacity:.75}
 #machP .mbar{grid-column:2/4;height:4px;border-radius:2px;background:#ffffff1a;margin-top:4px;overflow:hidden}#machP .mbar div{height:100%;border-radius:2px}
 
 .stepper{display:inline-flex;align-items:center;gap:4px;margin-left:8px;background:#ffffff12;border-radius:10px;padding:2px}.stepper button{border:0;background:transparent;color:inherit;width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:16px}.stepper button:hover{background:#ffffff22}.stepper b{min-width:104px;text-align:center;font-weight:600}
+
+.askM .askOk{background:#4f6bff!important;border-color:#4f6bff!important;color:#fff!important}
+.askM .askOk.danger{background:#e04848!important;border-color:#e04848!important}
+.askM .askOk:hover{filter:brightness(1.12)}
+.askM .box{border-color:rgba(255,255,255,.14)!important}

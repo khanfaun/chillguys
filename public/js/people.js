@@ -425,6 +425,8 @@ export class Employee extends Person {
     };
     draw(null);
     if (this.p.icon) { const img = new Image(); img.onload = () => draw(img); img.src = iconURL(this.p.key); }
+    else { const k = this.p.key, on = e => { if (!this.avatar || this.gone) return removeEventListener('appcorp-icon', on); if (e.detail !== k) return;
+      removeEventListener('appcorp-icon', on); const img = new Image(); img.onload = () => draw(img); img.src = iconURL(k); }; addEventListener('appcorp-icon', on); }
     sp.scale.set(.62 / K, .62 / K, 1); sp.position.y = 2.3; this.g.add(sp); this.avatar = sp;
   }
   leaveChat() { if (this.chat) { this.chat.n--; if (this.chat.n <= 0) circles.splice(circles.indexOf(this.chat), 1); this.chat = null; } }

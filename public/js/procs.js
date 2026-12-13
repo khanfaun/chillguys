@@ -38,7 +38,7 @@ async function pumpIcons(keys) {
   if (iconBusy) return; iconBusy = true;
   try { for (const k of keys) { if (ICONS.has(k) || tried.has(k) || !EXE.has(k)) continue; tried.add(k);
       const b = await window.__TAURI__.core.invoke('icon', { exe: EXE.get(k) }).catch(() => null);
-      if (b) { ICONS.set(k, b); try { localStorage.setItem('appcorpIcons', JSON.stringify(Object.fromEntries(ICONS))); } catch {} } } }
+      if (b) { ICONS.set(k, b); dispatchEvent(new CustomEvent('appcorp-icon', { detail: k })); try { localStorage.setItem('appcorpIcons', JSON.stringify(Object.fromEntries(ICONS))); } catch {} } } }
   finally { iconBusy = false; }
 }
 export async function tauriSnapshot() {
