@@ -128,7 +128,7 @@ function update(d) {
     const gi = groupOf(p), co = companyOf(gi);
     const id = co ? `${co}:${p.ProcessId}` : gi.id;
     let g = groups.get(id);
-    if (!g) groups.set(id, g = { id, key: k, co, boss: gi.boss, dcpu: 0, gpu: 0, mem: 0, count: 0, title: '', age: 0, hung: false });
+    if (!g) groups.set(id, g = { id, key: k, co, boss: gi.boss, dcpu: 0, gpu: 0, mem: 0, count: 0, title: '', age: 0, hung: false, pid: co ? p.ProcessId : 0, role: co ? procRole(p.Cmd) : '' });
     g.age = Math.max(g.age, +p.Start || 0); if (+d.fg && p.ProcessId === +d.fg) g.fg = true; if (hungPid.has(p.ProcessId)) g.hung = true;
     const cpu = ((+p.KernelModeTime || 0) + (+p.UserModeTime || 0)) / 1e7;
     const last = prevCpu.get(p.ProcessId);
@@ -143,7 +143,7 @@ function update(d) {
   for (const g of groups.values()) {
     const load = dt ? Math.max(0, Math.min(100, g.dcpu / dt / CORES * 100)) : 0; total += load;
     let cat = g.co ? categorize(g.co, true) : categorize(g.key, windowedKeys.has(g.key));
-    const e = { id: g.id, key: g.key, co: g.co, name: KNOWN[g.key] || g.key, cat,
+    const e = { id: g.id, key: g.key, co: g.co, name: g.co ? procName(KNOWN[g.key] || g.key, g.role, g.pid, g.title) : KNOWN[g.key] || g.key, base: KNOWN[g.key] || g.key, role: g.role, pid: g.pid, cat,
       load: +load.toFixed(2), gpu: +Math.min(100, g.gpu).toFixed(1), memMB: Math.round(g.mem / 1048576), procs: g.count, title: g.title.slice(0, 70), icon: exePath.has(g.key), age: g.age, hung: g.hung, fg: !!g.fg };
     procs.push(e);
     if (g.co) {
@@ -213,3 +213,20 @@ http.createServer((req, res) => {
 }).listen(PORT, '127.0.0.1', () => console.log(`Chill Corp running: http://localhost:${PORT}`));
 
 poll();
+
+// what one process of a multi-process app does, read from its command line (Chromium/Electron put --type=… there)
+function procRole(cmd) {
+  if (!cmd) return '';
+  const t = /--type=([\w-]+)/.exec(cmd)?.[1];
+  if (!t) return /--service|-service\b|svc/i.test(cmd) ? 'Service' : 'Main';
+  if (t === 'renderer') return /--extension-process/.test(cmd) ? 'Extension' : 'Renderer';
+  if (t === 'gpu-process') return 'GPU';
+  if (t === 'crashpad-handler') return 'Crashpad';
+  if (t === 'utility') { const u = /--utility-sub-type=([\w.]+)/.exec(cmd)?.[1] || ''; return /Network/i.test(u) ? 'Network' : /Storage/i.test(u) ? 'Storage' : /Audio/i.test(u) ? 'Audio' : /video_capture/i.test(u) ? 'Camera' : 'Utility'; }
+  return t.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase());
+}
+// a unique, readable employee name: "Claude · Renderer #4812"
+function procName(base, role, pid, title) {
+  let tag = role && role !== 'Main' ? role : (title ? title.slice(0, 22) : role); if (tag === base) tag = role === 'Main' ? 'Main' : '';
+  return `${base}${tag ? ' · ' + tag : ''}${pid ? ' #' + pid : ''}`;
+}

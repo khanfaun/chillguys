@@ -198,8 +198,10 @@ function setupCarts() {
   kinds.forEach((k, i) => {
     const K = CART_KINDS[k], x = ENT_X + spots[i], z = FZ - 3.2, g = new THREE.Group(); g.position.set(x, -.25, z); world.add(g); cartGroups.push(g);
     K.build(g);
+    const ht = new THREE.Group(); ht.position.set(2.6, 0, -1.9); g.add(ht); CY(ht, .05, 1.05, '#555', 0, .25, 0, { seg: 8 }); CY(ht, .25, .04, '#333', 0, .25, 0, { seg: 12 }); CY(ht, .5, .05, '#f2efe9', 0, 1.3, 0, { seg: 16 });
+    for (let k = 0; k < 2; k++) CY(ht, .05, .1, pick(['#fff', '#e63946', '#ffd166']), -.15 + k * .3, 1.35, .1, { seg: 8, cs: false });
     const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex ? signTex(K.name) : null, depthWrite: false })); sg.scale.set(2.4, .6, 1); sg.position.set(0, 3.3, 0); g.add(sg);
-    CARTS.push({ x, z: z - 1.1, ry: Math.PI, kind: k, menu: K.menu, lines: K.lines, name: K.name });
+    CARTS.push({ x, z: z - 1.1, ry: Math.PI, kind: k, menu: K.menu, lines: K.lines, name: K.name, hx: x + 2.6, hz: z - 1.9, slots: Array(6).fill(null) });
   });
 }
 function signTex(t) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fffdf6ee'; x.beginPath(); x.roundRect(2, 2, 252, 60, 18); x.fill(); x.fillStyle = '#1d2433'; x.font = 'bold 34px Segoe UI'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 128, 34); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; }

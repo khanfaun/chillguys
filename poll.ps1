@@ -1,6 +1,6 @@
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
-$p = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, KernelModeTime, UserModeTime, WorkingSetSize, @{n='Start';e={ if ($_.CreationDate) { [int](((Get-Date) - $_.CreationDate).TotalSeconds) } else { 0 } }}
+$p = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, KernelModeTime, UserModeTime, WorkingSetSize, @{n='Cmd';e={ if ($_.CommandLine) { $_.CommandLine.Substring(0, [Math]::Min(400, $_.CommandLine.Length)).Replace('@@','@') } }}, @{n='Start';e={ if ($_.CreationDate) { [int](((Get-Date) - $_.CreationDate).TotalSeconds) } else { 0 } }}
 $w = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, MainWindowTitle, Responding
 $g = @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | Where-Object { $_.UtilizationPercentage -gt 0 } | Select-Object Name, UtilizationPercentage)
 $d = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" | Select-Object DiskReadBytesPersec, DiskWriteBytesPersec, PercentDiskTime

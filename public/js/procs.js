@@ -62,14 +62,14 @@ export async function tauriSnapshot() {
     const k = keyOf(p.name); if (!k || k === 'idle' || k === 'system idle process') continue;
     if (p.exe && !EXE.has(k)) EXE.set(k, p.exe);
     const gi = groupOf(p), co = gi.boss || (isApp(gi.key) ? gi.key : null), id = co ? `${co}:${p.pid}` : gi.id;
-    let g = groups.get(id); if (!g) groups.set(id, g = { id, key: k, co, cpu: 0, mem: 0, count: 0, title: '', age: 0, hung: false, fg: false });
+    let g = groups.get(id); if (!g) groups.set(id, g = { id, key: k, co, cpu: 0, mem: 0, count: 0, title: '', age: 0, hung: false, fg: false, pid: co ? p.pid : 0, role: co ? procRole(p.cmd) : '' });
     g.age = Math.max(g.age, p.age || 0); g.cpu += p.cpu || 0; g.mem += p.mem || 0; g.count++;
     if (p.pid === d.fg) g.fg = true; const w = wins.get(p.pid); if (w) { if (!g.title) g.title = w.title; if (w.hung) g.hung = true; }
   }
   const procs = [];
   for (const g of groups.values()) {
     const load = Math.max(0, Math.min(100, g.cpu / d.cores)); total += load;
-    const e = { id: g.id, key: g.key, co: g.co, name: KNOWN[g.key] || g.key, cat: g.co ? categorize(g.co, true) : categorize(g.key, windowedKeys.has(g.key)),
+    const e = { id: g.id, key: g.key, co: g.co, name: g.co ? procName(KNOWN[g.key] || g.key, g.role, g.pid, g.title) : KNOWN[g.key] || g.key, base: KNOWN[g.key] || g.key, role: g.role, pid: g.pid, cat: g.co ? categorize(g.co, true) : categorize(g.key, windowedKeys.has(g.key)),
       load: +load.toFixed(2), gpu: 0, memMB: Math.round(g.mem / 1048576), procs: g.count, title: g.title.slice(0, 70), icon: ICONS.has(g.key), age: g.age, hung: g.hung, fg: g.fg };
     procs.push(e);
     if (g.co) { let c = cos.get(g.co); if (!c) cos.set(g.co, c = { key: g.co, name: KNOWN[g.co] || g.co, icon: ICONS.has(g.co), load: 0, gpu: 0, memMB: 0, n: 0, title: '', age: 0, hung: false, fg: false });
@@ -84,4 +84,21 @@ export async function tauriSnapshot() {
   return { cores: d.cores, procs: procs.slice(0, 400), companies, t: now, uptime: d.uptime, app: true,
     totals: { cpu: +Math.min(100, total).toFixed(1), memUsed: d.memUsed, memTotal: d.memTotal, gpu: d.gpu || { util: 0, temp: 0 }, net,
       disk: { read: d.disk.read / 2, write: d.disk.write / 2, busy: 0 }, bat: d.bat, drives: d.drives, online: d.online, idle: d.idle, cpuTemp: 0 } };
+}
+
+// what one process of a multi-process app does, read from its command line (Chromium/Electron put --type=… there)
+export function procRole(cmd) {
+  if (!cmd) return '';
+  const t = /--type=([\w-]+)/.exec(cmd)?.[1];
+  if (!t) return /--service|-service\b|svc/i.test(cmd) ? 'Service' : 'Main';
+  if (t === 'renderer') return /--extension-process/.test(cmd) ? 'Extension' : 'Renderer';
+  if (t === 'gpu-process') return 'GPU';
+  if (t === 'crashpad-handler') return 'Crashpad';
+  if (t === 'utility') { const u = /--utility-sub-type=([\w.]+)/.exec(cmd)?.[1] || ''; return /Network/i.test(u) ? 'Network' : /Storage/i.test(u) ? 'Storage' : /Audio/i.test(u) ? 'Audio' : /video_capture/i.test(u) ? 'Camera' : 'Utility'; }
+  return t.replace(/(^|-)(\w)/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase());
+}
+// a unique, readable employee name: "Claude · Renderer #4812"
+export function procName(base, role, pid, title) {
+  let tag = role && role !== 'Main' ? role : (title ? title.slice(0, 22) : role); if (tag === base) tag = role === 'Main' ? 'Main' : '';
+  return `${base}${tag ? ' · ' + tag : ''}${pid ? ' #' + pid : ''}`;
 }

@@ -3,7 +3,7 @@
 // battery, disks, network totals. Nothing is written, nothing is sent anywhere.
 use serde_json::{json, Value};
 use std::sync::Mutex;
-use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
+use sysinfo::{Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 struct Sampler {
     sys: System,
@@ -94,17 +94,20 @@ async fn icon(exe: String) -> Option<String> {
 fn sample(st: tauri::State<Mutex<Sampler>>) -> Value {
     let mut s = st.lock().unwrap();
     s.n += 1;
-    s.sys.refresh_processes(ProcessesToUpdate::All, true);
+    s.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().with_cpu().with_memory().with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet).with_cmd(UpdateKind::OnlyIfNotSet));
     s.sys.refresh_memory();
     s.nets.refresh(true);
     if s.n % 3 == 1 { s.gpu = nvidia(); }
     let (mut rd, mut wr) = (0u64, 0u64);
     let procs: Vec<Value> = s.sys.processes().values().map(|p| {
         let du = p.disk_usage(); rd += du.read_bytes; wr += du.written_bytes;
+        let cmd: String = p.cmd().iter().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" ").chars().take(400).collect();
         json!({
             "pid": p.pid().as_u32(), "ppid": p.parent().map(|x| x.as_u32()).unwrap_or(0),
             "name": p.name().to_string_lossy(), "cpu": p.cpu_usage(), "mem": p.memory(),
             "age": p.run_time(), "exe": p.exe().map(|e| e.to_string_lossy().to_string()),
+            "cmd": cmd,
         })
     }).collect();
     let (rx, tx) = s.nets.iter().fold((0u64, 0u64), |a, (_, n)| (a.0 + n.received(), a.1 + n.transmitted()));

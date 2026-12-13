@@ -3,7 +3,7 @@ import { demoSnapshot } from './demo.js';
 import { tauriSnapshot, iconURL } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
-import { Employee, Staff, Pet, people, pickables, ROLES, coColor } from './people.js';
+import { Employee, Staff, Pet, people, pickables, ROLES, coColor, ACT } from './people.js';
 import { WX, TYPES as WTYPES, set as wxSet, onChange as wxOn, weatherTick, fetchReal, locateMe, searchCity, useCity, strikes as wxStrikes } from './weather.js';
 import { dayNight, updateWorld, dish, acFans, CARTS, fireTruck, busState, ambulance, ambState, storagePile } from './world.js';
 
@@ -134,6 +134,7 @@ function showCard(r) {
       <div class="kv"><span>🤝 Công ty đang thuê</span><b>${cos}</b></div>
       <div class="kv"><span>💵 Tổng tiền thuê</span><b style="color:#4ade80">$${fmt(inc)}/ph</b></div>
       <div class="kv"><span>🎡 Phòng tiện ích</span><b>${amen}</b></div>
+      <div class="kv"><span>🌭 Phí hàng rong</span><b style="color:#4ade80">$${fmt(G.cartIncome || 0)}</b></div>
       <div class="kv"><span>💰 Quỹ hiện có</span><b>$${fmt(G.money)}</b></div></div>`;
   }
   if (r.type === 'office' && r.level) {
@@ -153,6 +154,17 @@ function showCard(r) {
   $('card').innerHTML = `<h3><span>${r.name.replace(/ [SML]$/, '')}</span><span class="stars">${'★'.repeat(r.level)}${'☆'.repeat(3 - r.level)}</span></h3>
     <div class="tags"><span>${r.f + 1}F</span>${SZ ? `<span>${SZ}</span><span>🪑 ${desksOf(r)} bàn</span>` : ''}${r.level ? '' : '<span>Chưa xây</span>'}</div>${lease}
     <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:8px">${r.level >= 3 ? '<small style="opacity:.7">Cấp tối đa</small>' : `<button class="btn buy" id="cardBuy" ${G.money >= cost && r.f < bstate.floorsOpen ? '' : 'disabled'}>${r.level ? '⬆ Nâng cấp' : '🔨 Xây'} · $${fmt(cost)}</button>`}<button class="btn" id="cardX">✖</button></div>`;
+  { const L = G.leases[r.id];
+    if (L && r.type !== 'hq') {
+      const list = [...emps.values()].filter(e => !e.gone && (e.desk?.room === r || (e.p.co === L.co && e.room === r)));
+      const pane = document.createElement('div'); pane.className = 'empPane'; pane.style.display = 'none';
+      pane.innerHTML = list.length ? list.sort((a, b) => b.p.load - a.p.load).map(e => `<div class="empRow" data-follow="${e.id}">${empDot(e)}<b>${e.p.name}</b><span>${ACT[actOf(e)]?.icon || '💻'} ${e.p.load.toFixed(1)}% · ${e.p.memMB} MB</span></div>`).join('') : '<div style="opacity:.7;padding:6px 0">Chưa có nhân viên nào trong phòng.</div>';
+      const tabs = document.createElement('div'); tabs.className = 'cardTabs';
+      tabs.innerHTML = `<button class="on" data-tab="info">ℹ️ Thông tin</button><button data-tab="emp">👥 Nhân viên (${list.length})</button>`;
+      const info = $('card').querySelector('.lease'); info.before(tabs); info.after(pane);
+      tabs.onclick = ev => { const b = ev.target.closest('[data-tab]'); if (!b) return; tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); info.style.display = b.dataset.tab === 'info' ? '' : 'none'; pane.style.display = b.dataset.tab === 'emp' ? '' : 'none'; };
+      pane.onclick = ev => { const row = ev.target.closest('[data-follow]'); if (row) followPerson(emps.get(row.dataset.follow)); };
+    } }
   $('cardX').onclick = () => showCard(null);
   if ($('cardBuy')) $('cardBuy').onclick = () => upgradeRoom(r);
   if ($('cardInvite')) $('cardInvite').onclick = () => inviteUI(r);
@@ -765,7 +777,7 @@ renderer.domElement.addEventListener('pointerup', ev => {
   if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 5) return;
   mouse.set(ev.clientX / innerWidth * 2 - 1, -ev.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, cam);
   const pp = ray.intersectObjects(pickables.filter(isVisible), false)[0];
-  if (pp && !pp.object.userData.person.role) return;
+  if (pp) { followPerson(pp.object.userData.person); return; }
   // pick by where the ray meets the floor being viewed (exact for every floor and camera angle)
   let hitRoom = null;
   if (view !== NF) { const y = view * FH + .05, d = ray.ray.direction, o = ray.ray.origin;
@@ -965,6 +977,7 @@ renderer.setAnimationLoop(() => {
   signT += dt; if (signT > .1) { signT = 0; signTick(now); }
   fireAnim(t);
   hudT += dt; if (hudT > .5) { hudT = 0; renderHUD(); }
+  followTick(dt);
   if (camFly) { camFly.t = Math.min(1, camFly.t + dt / .8); const e = camFly.t * camFly.t * (3 - 2 * camFly.t); if (camFly.tTo) controls.target.lerpVectors(camFly.tFrom, camFly.tTo, e); const o = camFly.from.clone().lerp(camFly.to, e); o.setLength(camFly.from.length() + (camFly.to.length() - camFly.from.length()) * e); cam.position.copy(controls.target).add(o); if (camFly.t >= 1) camFly = null; }
   if (fly) {
     fly.t += dt; const off = cam.position.clone().sub(controls.target);
@@ -1537,3 +1550,60 @@ window.__dev = { DEV, G, emps, ROOMS, addFake, rebuildAll };
   document.addEventListener('pointerdown', e => { const m = e.target.classList?.contains('modal') ? e.target : null; if (m && !m.classList.contains('askM') && m.id !== 'intro') m._downOut = true; }, true);
   document.addEventListener('click', e => { const m = e.target.classList?.contains('modal') ? e.target : null; if (m && m._downOut) { m._downOut = false; m.style.display = 'none'; } });
 }
+
+// street carts pay Chill Corp a small fee for every sale
+addEventListener('cart-buy', ev => { const c = ev.detail.c, fee = Math.round(2 + Math.random() * 4);
+  G.money += fee; G.cartIncome = (G.cartIncome || 0) + fee;
+  if (view === 0) cashPop(null, fee, new THREE.Vector3(c.x, 2.6, c.z + 1.1)); });
+// ---------------- follow an employee: camera tracks them, card shows who they are ----------------
+let follow = null, followT = 0;
+const actOf = e => e.seated ? (e.spot === e.desk ? 'desk' : e.spot?.act) : e.chat ? 'chat' : null;
+const empDot = e => logoHTML(e.p?.co || e.p?.key || '');
+const ACT_TXT = { desk: 'Đang làm việc', chat: 'Đang tán gẫu', meeting: 'Đang họp', coffee: 'Uống cà phê', eat: 'Đang ăn', sleep: 'Đang ngủ', toilet: 'Đi vệ sinh', wash: 'Rửa tay', sauna: 'Xông hơi', massage: 'Mát-xa', read: 'Đọc sách', console: 'Chơi game', movie: 'Xem phim', sing: 'Hát karaoke', bench: 'Ngồi nghỉ', wait: 'Ngồi chờ', brew: 'Pha cà phê', water: 'Uống nước', vend: 'Mua nước', lift: 'Tập tạ', bike: 'Đạp xe', yoga: 'Tập yoga', dance: 'Nhảy', arcade: 'Chơi arcade', petplay: 'Chơi với thú cưng', print: 'In tài liệu' };
+function followPerson(p) {
+  if (!p) return; follow = p; followT = 0; showCard(null);
+  const f = p.floorNow ? p.floorNow() : 0; if (view !== NF && f !== view) setView(f);
+  agentCard(); $('card').style.display = 'block';
+}
+function stopFollow() { if (!follow) return; follow = null; if (!cardRoom) $('card').style.display = 'none'; }
+function agentCard() {
+  const e = follow; if (!e) return;
+  const c = $('card'); c.dataset.agent = '1';
+  if (e.role) { c.innerHTML = `<h3><span>${ROLES[e.role].icon} ${ROLES[e.role].name}</span><span class="followTag">🎥 Đang theo dõi</span></h3><div class="tags"><span>${(e.floorNow?.() ?? 0) + 1}F</span>${e.p ? `<span>${e.p.name}</span>` : ''}</div><div style="display:flex;justify-content:flex-end"><button class="btn" id="cardX">✖</button></div>`; $('cardX').onclick = () => stopFollow(); return; }
+  const P = e.p, co = COS.get(P.co), act = actOf(e), room = (e.seated ? e.spot?.room : null) || e.desk?.room;
+  c.innerHTML = `<h3><span>${empDot(e)} ${P.name}</span><span class="followTag">🎥 Đang theo dõi</span></h3>
+    <div class="tags"><span>${(e.floorNow?.() ?? 0) + 1}F</span>${room ? `<span>${room.name}</span>` : ''}<span>${CAT_NAMES[e.cat] || e.cat}</span></div>
+    <div class="lease">
+      <div class="ttl">${logoHTML(P.co || P.key)} <b>${co?.name || P.base || P.key}</b>${P.boss0 ? ' <span>👔 Sếp</span>' : ''}</div>
+      <div class="kv"><span>🆔 PID</span><b>${P.pid || P.id.split(':').pop()}</b></div>
+      <div class="kv"><span>🧩 Vai trò</span><b>${P.role || '—'}</b></div>
+      <div class="kv"><span>⚙️ CPU</span><b>${P.load.toFixed(1)}%</b></div>
+      <div class="kv"><span>🧠 RAM</span><b>${P.memMB} MB</b></div>
+      <div class="kv"><span>${ACT[act]?.icon || '🚶'} Đang</span><b>${ACT_TXT[act] || (e.path?.length ? 'Đang đi' : 'Đứng nghỉ')}</b></div>
+      <div class="kv"><span>😓 Căng thẳng</span><b>${Math.round(e.stress ?? 0)}/100</b></div>
+      ${P.title ? `<div class="kv" style="grid-column:1/-1"><span>🪟 Cửa sổ</span><b style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${P.title.replace(/</g, '&lt;')}</b></div>` : ''}
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" id="cardX">✖</button></div>`;
+  $('cardX').onclick = () => stopFollow();
+}
+const _fv = new THREE.Vector3();
+function followTick(dt) {
+  if (!follow) return;
+  if (follow.gone || !follow.g?.parent) { stopFollow(); return; }
+  follow.g.getWorldPosition(_fv); _fv.y += .8;
+  const k = Math.min(1, dt * 4), dx = (_fv.x - controls.target.x) * k, dy = (_fv.y - controls.target.y) * k, dz = (_fv.z - controls.target.z) * k;
+  controls.target.x += dx; controls.target.y += dy; controls.target.z += dz; cam.position.x += dx; cam.position.y += dy; cam.position.z += dz;
+  if (!camFly && cam.position.distanceTo(controls.target) > 40) { const o = cam.position.clone().sub(controls.target).setLength(Math.max(26, cam.position.distanceTo(controls.target) - 60 * dt)); cam.position.copy(controls.target).add(o); }
+  const f = follow.floorNow?.() ?? 0; if (view !== NF && f !== view && !follow.path?.[0]?.ride) setView(f);
+  followT += dt; if (followT > .5) { followT = 0; agentCard(); }
+}
+// a real drag (not a click) or Esc hands the camera back
+renderer.domElement.addEventListener('pointermove', ev => { if (follow && downAt && ev.buttons && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 8) stopFollow(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') stopFollow(); });
+{ const st = document.createElement('style'); st.textContent = `
+#card .cardTabs{display:flex;gap:6px;margin:2px 0 8px}#card .cardTabs button{flex:1;background:#ffffff12;border:1px solid #ffffff22;color:inherit;border-radius:9px;padding:5px 8px;cursor:pointer;font-weight:600;font-size:12px}
+#card .cardTabs button.on{background:rgba(120,150,255,.3);border-color:rgba(150,175,255,.7)}
+#card .empPane{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+#card .empRow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:#ffffff0d;cursor:pointer}#card .empRow:hover{background:rgba(120,150,255,.22)}
+#card .empRow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#card .empRow span{opacity:.8;font-size:12px;white-space:nowrap}
+#card .followTag{font-size:11px;font-weight:600;color:#9fb4ff}`; document.head.append(st); }

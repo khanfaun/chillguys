@@ -11,7 +11,7 @@ function driveChar(C, M) {   // copy our procedural rig angles onto the Kenney b
   set('torso', P.spine.rotation.x, P.spine.rotation.y, 0); set('head', P.head.rotation.x, P.head.rotation.y, 0);
   set('arm-left', P.sh[0].rotation.x + P.el[0].rotation.x * .5, 0, P.sh[0].rotation.z); set('arm-right', P.sh[1].rotation.x + P.el[1].rotation.x * .5, 0, P.sh[1].rotation.z);
 }
-import { FH, ROOMS, spots, coreRooms, floors, DEPTS, state as bstate, ENT_X, EX, EZ, Z0, Z1, CW, X1, K, corrPoint } from './building.js';
+import { FH, ROOMS, spots, coreRooms, floors, DEPTS, state as bstate, ENT_X, EX, EZ, Z0, Z1, CW, X1, K, corrPoint, CORR } from './building.js';
 import { navPath, isFree, wallHit, inWall } from './nav.js';
 import { iconURL } from './procs.js';
 
@@ -182,7 +182,59 @@ function applyPose(M, p, k) {
 
 // ---------------- navigation ----------------
 const ENT_OUT = [{ x: BUS_STOP.x, z: BUS_STOP.z }, { x: ENT_X, z: Z1 + 4 }, { x: ENT_X, z: Z1 + .6 }];
-function navTo(pts, f, from, x, z) { for (const p of navPath(f, from.x, from.z, x, z)) pts.push({ x: p.x, z: p.z, f }); return { x, z }; }
+// ---- rails: people walk the corridor centre-lines, enter and leave rooms only through their door ----
+const RAILS = CORR.map(list => (list || []).map(([x0, z0, x1, z1]) => { const ax = Math.min(x0, x1), bx = Math.max(x0, x1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
+  return bx - ax >= bz - az ? { h: true, c: (az + bz) / 2, a: ax, b: bx } : { h: false, c: (ax + bx) / 2, a: az, b: bz }; }));
+const railPt = (L, t) => L.h ? { x: t, z: L.c } : { x: L.c, z: t };
+const railT = (L, x, z) => Math.max(L.a, Math.min(L.b, L.h ? x : z));
+const railD = (L, x, z) => { const q = railPt(L, railT(L, x, z)); return Math.hypot(q.x - x, q.z - z); };
+const railGraph = [];
+function graphOf(f) {
+  if (railGraph[f]) return railGraph[f];
+  const Ls = RAILS[f] || [], stops = Ls.map(L => [L.a, L.b]);   // positions along each rail where you can switch
+  for (let i = 0; i < Ls.length; i++) for (let j = i + 1; j < Ls.length; j++) {
+    const A = Ls[i], Bq = Ls[j], T = 1.7;
+    if (A.h !== Bq.h) { const H = A.h ? A : Bq, V = A.h ? Bq : A, hi = A.h ? i : j, vi = A.h ? j : i;
+      if (V.c >= H.a - T && V.c <= H.b + T && H.c >= V.a - T && H.c <= V.b + T) { stops[hi].push(Math.max(H.a, Math.min(H.b, V.c))); stops[vi].push(Math.max(V.a, Math.min(V.b, H.c))); (H.links ||= []).push([V, H.c, V.c]); } }
+    else if (Math.abs(A.c - Bq.c) < 1.6 && A.a <= Bq.b + T && Bq.a <= A.b + T) { const m = A.b < Bq.a ? (A.b + Bq.a) / 2 : Bq.b < A.a ? (Bq.b + A.a) / 2 : Math.max(A.a, Bq.a); stops[i].push(Math.max(A.a, Math.min(A.b, m))); stops[j].push(Math.max(Bq.a, Math.min(Bq.b, m))); }
+  }
+  return railGraph[f] = { Ls, stops };
+}
+/** corridor route between two corridor points along the centre-lines (Dijkstra over rail stops) */
+function railRoute(f, S, T) {
+  const { Ls, stops } = graphOf(f); if (!Ls.length) return null;
+  const near = P => { let best = -1, bd = 1e9; Ls.forEach((L, i) => { const d = railD(L, P.x, P.z); if (d < bd) { bd = d; best = i; } }); return bd < 6 ? best : -1; };
+  const si = near(S), ti = near(T); if (si < 0 || ti < 0) return null;
+  const nodes = [], key = new Map(), add = (i, t) => { const k = i + ':' + t.toFixed(2); if (!key.has(k)) { key.set(k, nodes.length); nodes.push({ i, t, p: railPt(Ls[i], t) }); } return key.get(k); };
+  const sN = add(si, railT(Ls[si], S.x, S.z)), tN = add(ti, railT(Ls[ti], T.x, T.z));
+  stops.forEach((ts, i) => ts.forEach(t => add(i, t)));
+  const adj = nodes.map(() => []), link = (a, b) => { const d = Math.hypot(nodes[a].p.x - nodes[b].p.x, nodes[a].p.z - nodes[b].p.z); adj[a].push([b, d]); adj[b].push([a, d]); };
+  Ls.forEach((L, i) => { const on = nodes.map((n, k) => [n, k]).filter(([n]) => n.i === i).sort((a, b) => a[0].t - b[0].t); for (let k = 1; k < on.length; k++) link(on[k - 1][1], on[k][1]); });
+  for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) if (nodes[a].i !== nodes[b].i && Math.hypot(nodes[a].p.x - nodes[b].p.x, nodes[a].p.z - nodes[b].p.z) < 2.6) link(a, b);   // rail switches
+  const dist = nodes.map(() => 1e9), prev = nodes.map(() => -1), done = nodes.map(() => false); dist[sN] = 0;
+  for (;;) { let u = -1; for (let k = 0; k < nodes.length; k++) if (!done[k] && (u < 0 || dist[k] < dist[u])) u = k; if (u < 0 || dist[u] >= 1e9) break; if (u === tN) break; done[u] = true; for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; } }
+  if (dist[tN] >= 1e9) return null;
+  const out = []; for (let k = tN; k >= 0; k = prev[k]) out.push(nodes[k].p); out.reverse();
+  return out.filter((q, k) => !k || Math.hypot(q.x - out[k - 1].x, q.z - out[k - 1].z) > .3);
+}
+const LOBBY = ROOMS.find(r => r.type === 'lobby');
+function roomAt(f, x, z) {
+  if (f === 0 && z > Z1 - .2 && LOBBY) return LOBBY;   // the street side comes in through the lobby
+  return ROOMS.find(r => r.f === f && r.type !== 'hall' && x > r.x0 + .05 && x < r.x1 - .05 && z > r.z0 + .05 && z < r.z1 - .05) || null;
+}
+const doorOut = r => ({ x: r.doorX + r.nx * 1.1, z: r.doorZ + r.nz * 1.1 });
+function navTo(pts, f, from, x, z) {
+  const push = list => { for (const p of list) pts.push({ x: p.x, z: p.z, f }); };
+  const ra = roomAt(f, from.x, from.z), rb = roomAt(f, x, z);
+  if ((ra && ra === rb) || (!ra && !rb && !railRoute(f, from, { x, z }))) { push(navPath(f, from.x, from.z, x, z)); return { x, z }; }
+  let cur = from;
+  if (ra) { push(navPath(f, cur.x, cur.z, ra.innerX, ra.innerZ)); const o = doorOut(ra); push([{ x: ra.doorX, z: ra.doorZ }, o]); cur = o; }
+  const goal = rb ? doorOut(rb) : { x, z };
+  const rail = railRoute(f, cur, goal);
+  if (rail) push([...rail, goal]); else push(navPath(f, cur.x, cur.z, goal.x, goal.z));
+  if (rb) { push([{ x: rb.doorX, z: rb.doorZ }, { x: rb.innerX, z: rb.innerZ }]); push(navPath(f, rb.innerX, rb.innerZ, x, z)); }
+  return { x, z };
+}
 export function routeBetween(from, to) {
   // from/to: {outside} | {spot} | {f,x,z} ; returns waypoints {x,z,f,ride?,end?,out?}; A* on each floor's furniture grid
   const pts = []; let f0, cur;
@@ -207,11 +259,11 @@ function randomOpenPoint(f) {
   for (let k = 0; k < 20; k++) {
     let x, z;
     if (rooms.length && Math.random() < .6) { const r = pick(rooms); x = r.cx + rnd(-r.W / 2 + 2, r.W / 2 - 2) * (r.face === 's' || r.face === 'n' ? 1 : 0) + rnd(-r.D / 2 + 2, r.D / 2 - 2) * (r.face === 's' || r.face === 'n' ? 0 : 1); z = r.cz + (r.face === 's' || r.face === 'n' ? rnd(-r.D / 2 + 2, r.D / 2 - 2) : rnd(-r.W / 2 + 2, r.W / 2 - 2)); }
-    else ({ x, z } = corrPoint(f, 1.2));
+    else if (rooms.length) { const r = pick(rooms); x = r.cx + rnd(-1, 1); z = r.cz + rnd(-1, 1); } else return null;
     let ok = true; for (let a = 0; a < 6 && ok; a++) ok = isFree(f, x + Math.cos(a) * 1.1, z + Math.sin(a) * 1.1);
     if (ok && isFree(f, x, z)) return { x, z };
   }
-  return corrPoint(f, 1.2);
+  return null;
 }
 export const coColor = k => new THREE.Color().setHSL((hash(String(k)) % 360) / 360, .62, .5).getStyle();
 class Walker {
@@ -249,7 +301,7 @@ class Walker {
       } else {
         const dx = wp.x - g.position.x, dz = wp.z - g.position.z, d = Math.hypot(dx, dz), sp = speed * dt;
         g.position.y += (ty - g.position.y) * Math.min(1, dt * 10);
-        if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); } }
+        if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); dispatchEvent(new CustomEvent('cart-buy', { detail: { c: this.snack.c, who: this } })); } }
         else {
           const nx = g.position.x + dx / d * sp, nz = g.position.z + dz / d * sp;
           const rad = wp.end ? -.01 : .14; if (!wp.ride && wallHit(wp.f, g.position.x, g.position.z, nx, nz, rad) && !inWall(wp.f, g.position.x, g.position.z, rad)) {
@@ -344,6 +396,7 @@ function actPose(p, act, t, o) {
       break; }
     case 'petplay': case 'pet': { p.th = [-1.6, -.4]; p.kn = [2.2, 1.9]; p.y = -.42; p.spine = .4; p.shx = [-.8, -1 + s(t * 4) * .3]; p.el = [-.2, -.2]; break; }
     case 'toilet': sit(); p.hx = .3; p.shx = [-.4, -.4]; p.el = [-1.2, -1.2]; break;
+    case 'snack': { const b = Math.max(0, s(t * 1.3)); p.shx = [-.5, -.4 - b * 1.5]; p.el = [-1.5, -.4 - b * 1.3]; p.hx = .05 - b * .1; p.hy = s(t * .5) * .4; if (s(t * .23) > .9) { p.spine = -.15; p.hx = -.3; } break; }
     case 'water': case 'vend': p.shx = [-.2, -.7 + s(t * .8) * .25]; p.el = [0, -1.8]; break;
     case 'brew': p.shx = [-1 + s(t * 2) * .06, -1.15]; p.el = [-.5, -.7 + Math.max(0, s(t * 2.5)) * .3]; p.hx = .25; p.spine = .08; break;
     case 'print': p.shx = [-.95, -.8 + s(t * 1.6) * .2]; p.el = [-.6, -.5]; p.hx = .35; p.spine = .12; break;
@@ -359,7 +412,7 @@ function walkPose(p, t, f) {
   p.th = [q * .55, -q * .55]; p.kn = [Math.max(0, -q) * .9 + .1, Math.max(0, q) * .9 + .1]; p.shx = [-q * .5, q * .5]; p.el = [-.3, -.3]; p.y = Math.abs(q) * .03; p.spine = .03;
 }
 function propFor(act) {
-  return { sauna: 'fan', toilet: 'phone', brew: 'cup', print: 'paper', coffee: 'cup', water: 'cup', vend: 'can', eat: 'chop', read: 'book', console: 'pad', sing: 'mic', lift: 'dumb', movie: 'pop', wait: 'phone', mop: 'mop', guard: 'radio' }[act] || null;
+  return { snack: 'cup', sauna: 'fan', toilet: 'phone', brew: 'cup', print: 'paper', coffee: 'cup', water: 'cup', vend: 'can', eat: 'chop', read: 'book', console: 'pad', sing: 'mic', lift: 'dumb', movie: 'pop', wait: 'phone', mop: 'mop', guard: 'radio' }[act] || null;
 }
 function setProp(hand, kind) {
   hand.clear(); if (!kind) return;
@@ -534,7 +587,7 @@ export class Employee extends Person {
   releaseDesk() { if (this.desk) { this.desk.owner = null; this.desk.keepOwner = false; for (const m of this.desk.screens || []) m.material.color.set('#1b2740'); this.desk = null; } }
   pickLeisure(now, env) {
     this.leaveChat();
-    { const h = hourNow(); if (h > 9 && h < 19 && Math.random() < (['clear', 'partly', 'cloudy', 'overcast', 'heat', 'windy'].includes(env.wx || 'clear') ? .08 : 0)) {   // snack run to a street cart
+    { const h = hourNow(); if (h > 9 && h < 19 && Math.random() < (['clear', 'partly', 'cloudy', 'overcast', 'heat', 'windy'].includes(env.wx || 'clear') ? .14 : 0)) {   // snack run to a street cart
       const c = pick(CARTS), from = this.path.length ? { f: this.f, x: this.g.position.x, z: this.g.position.z } : this.where();
       if (this.spot && this.spot.owner === this) this.spot.owner = null;
       const pts = routeBetween(from, { outside: true }); pts.pop(); pts.push({ x: c.x + rnd(-.8, .8), z: c.z - 1.3 + rnd(-.3, .3), f: 0, snack: true });
@@ -545,7 +598,7 @@ export class Employee extends Person {
     const free = spots.filter(s => s.kind !== 'desk' && s.kind !== 'meet' && s.kind !== 'npc' && s.kind !== 'wash' && !s.owner && !s.dead && s !== this.spot && bstate.floorsOpen > s.f);
     const w = s => ({ eat: lunch ? 8 : .7, sleep: late ? 4 : .35, toilet: .5, massage: 2.4, sauna: 2.4, water: .6, vend: .6 }[s.act] ?? 1.2);
     const opts = free.map(s => [s, w(s)]);
-    opts.push(['walk', .25], ['chat', Math.max(3, free.length * .15)]);
+    opts.push(['chat', Math.max(3, free.length * .15)]);
     const pet = env.pets.find(p => !p.petBy && p.f < bstate.floorsOpen); if (pet) opts.push([pet, 1.2]);
     let r = Math.random() * opts.reduce((a, o) => a + o[1], 0), pickd = opts[opts.length - 1][0];
     for (const [o, ww] of opts) { r -= ww; if (r <= 0) { pickd = o; break; } }
@@ -553,7 +606,7 @@ export class Employee extends Person {
     if (pickd === 'chat') {
       const f = this.floorNow();
       let c = circles.find(c => c.f === f && c.n < 5 && c.until > now + 8000);
-      if (!c) { const p = randomOpenPoint(f); c = { f, x: p.x, z: p.z, n: 0, a: Math.random() * 6, until: now + rnd(30000, 60000) }; circles.push(c); }
+      if (!c) { const p = randomOpenPoint(f); if (!p) { this.actUntil = now + 4000; return; } c = { f, x: p.x, z: p.z, n: 0, a: Math.random() * 6, until: now + rnd(30000, 60000) }; circles.push(c); }
       const a = c.a + c.n * 2 * Math.PI / 5; c.n++; this.chat = c;
       this.goPoint(f, c.x + Math.cos(a) * .7, c.z + Math.sin(a) * .7); this.walkAct = false; this.say('💬', Math.random() < .4 ? pick(['Ê kể nghe nè', 'Hóng chuyện~', 'Cà phê không?', 'Hôm qua xem phim chưa?']) : '');
       this.actUntil = Math.min(c.until, now + rnd(20000, 40000));
@@ -596,9 +649,15 @@ export class Employee extends Person {
       if (S2.phase === 'buy') {
         this.g.rotation.y = lerpAngle(this.g.rotation.y, Math.atan2(S2.c.x - this.g.position.x, S2.c.z - this.g.position.z), .1);
         if (Math.random() < dt * .35) this.say(pick([...(S2.c.menu || ['🍜']), '😋', '💬']), pick([...(S2.c.lines || ['Cho 1 phần nhé!']), 'Ngon ghê', '']), 2.5);
-        if (this.t > S2.until) { S2.phase = 'back'; this.path = [{ x: ENT_X + rnd(-1, 1), z: Z1 + 4, f: 0 }, { x: ENT_X, z: Z1 + .6, f: 0 }]; }
+        if (this.t > S2.until) { const c = S2.c, k = c.slots ? c.slots.indexOf(null) : -1;
+          if (k >= 0) { c.slots[k] = this; S2.slot = k; const a = k / 6 * Math.PI * 2 + .4; S2.phase = 'hang'; S2.until = this.t + rnd(14, 28); this.path = [{ x: c.hx + Math.cos(a) * .85, z: c.hz + Math.sin(a) * .85, f: 0 }]; }
+          else { S2.phase = 'back'; this.path = [{ x: ENT_X + rnd(-1, 1), z: Z1 + 4, f: 0 }, { x: ENT_X, z: Z1 + .6, f: 0 }]; } }
+      } else if (S2.phase === 'hang') {
+        if (!this.path.length) { this.g.rotation.y = lerpAngle(this.g.rotation.y, Math.atan2(S2.c.hx - this.g.position.x, S2.c.hz - this.g.position.z), .15);
+          if (Math.random() < dt * .3) this.say(pick([...(S2.c.menu || ['🍢']), '😂', '😋', '💬', '🙌']), pick(['Ngon xỉu', 'Ăn xong làm tiếp', 'Sếp không biết đâu', 'Chiều nay họp gì?', 'Haha thật á?', 'Mai ăn tiếp nha', '', '']), 2.5); }
+        if (this.t > S2.until) { if (S2.c.slots && S2.c.slots[S2.slot] === this) S2.c.slots[S2.slot] = null; S2.phase = 'back'; this.path = [{ x: ENT_X + rnd(-1, 1), z: Z1 + 4, f: 0 }, { x: ENT_X, z: Z1 + .6, f: 0 }]; }
       } else if (S2.phase === 'back' && !this.path.length) { this.snack = null; this.mode = 'reset'; this.modeSince = 0; }
-      const { walking } = this.move(dt, 2.6); this.animate(dt, walking ? null : 'chat', walking, false); this.label.visible = S.names; return;
+      const { walking } = this.move(dt, 2.6); this.animate(dt, walking ? null : S2.phase === 'hang' ? 'snack' : 'chat', walking, false); this.label.visible = S.names; return;
     }
     this.t += dt; this.bladder += dt * this.bRate * (this.act === 'coffee' || this.act === 'water' ? 3 : 1); this.think(now, env);
     const crunch = this.mode === 'crunch';
