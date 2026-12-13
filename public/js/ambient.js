@@ -204,7 +204,7 @@ function sync() {
     else if (want) live[c.id].out.gain.setTargetAtTime(level(c.id), ctx.currentTime, .5); }
 }
 let unlocked = false;
-setInterval(() => { if (unlocked) { sync(); if (P.classList.contains('on')) render(); } }, 3000);
+setInterval(() => { if (unlocked) { sync(); if (P.classList.contains('on') && !P.matches(':active')) render(); } }, 3000);
 function stopCh(id, now) {
   const L = live[id]; if (!L) return; L.on = false; clearTimeout(L.timer); delete live[id];
   const t = ctx.currentTime; L.out.gain.setTargetAtTime(0, t, now ? .02 : .3);
@@ -221,34 +221,82 @@ function addFiles(list) {
 
 // ---------------- UI ----------------
 const css = document.createElement('style'); css.textContent = `
-#ambP{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1100px,94vw);height:min(86vh,900px);box-sizing:border-box;padding:18px 20px!important;overflow:auto;display:none;z-index:12;background:rgba(22,26,40,.94);color:#eef;border:1px solid #ffffff22;border-radius:14px;padding:12px;box-shadow:0 10px 40px #000a,0 0 0 100vmax #0006;font:13px Segoe UI,sans-serif;backdrop-filter:blur(8px)}
-#ambP.on{display:block}#ambP h3{margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;font-size:15px}
-#ambP .pre{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}#ambP .pre button,#ambP .tools button{background:#ffffff14;border:1px solid #ffffff26;color:inherit;border-radius:8px;padding:4px 8px;cursor:pointer;font-size:12px}
-#ambP .pre button:hover,#ambP .tools button:hover{background:#7896ff44}
-#ambP .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 10px}#ambP .gh{grid-column:1/-1}#ambP h3{font-size:19px!important}#ambP .ch{border:1px solid #ffffff12;display:grid;grid-template-columns:40px 1fr 96px;padding:6px 8px!important;align-items:center;gap:6px;padding:4px 6px;border-radius:9px;margin:2px 0}
-#ambP .ch.on{background:#7896ff26}#ambP .gh{margin:10px 0 3px;font-weight:700;opacity:.75;font-size:12px}#ambP .ch.wxon{background:#4cc9f01c}#ambP .wxr{display:flex;gap:6px;align-items:center;margin:0 0 10px;cursor:pointer}#ambP .ch .ic{width:38px;height:38px;font-size:20px!important;border-radius:9px;border:1px solid #ffffff26;background:#ffffff10;cursor:pointer;font-size:17px}
-#ambP .ch.on .ic{background:#7896ff66;border-color:#a8baff}#ambP input[type=range]{width:96px;accent-color:#8ea6ff}
-#ambP .tools{display:flex;gap:6px;margin-top:10px;align-items:center}#ambP .mv{display:flex;align-items:center;gap:8px;margin:0 0 10px;max-width:420px}#ambP .pre button{padding:6px 12px!important;font-size:13px!important}#ambP .mv input{flex:1;width:auto}
-#ambP .eq{display:inline-flex;gap:2px;height:12px;align-items:flex-end;margin-left:6px}#ambP .eq i{width:3px;background:#8ea6ff;animation:ambEq .9s infinite ease-in-out alternate}#ambP .eq i:nth-child(2){animation-delay:.3s}#ambP .eq i:nth-child(3){animation-delay:.6s}
-@keyframes ambEq{from{height:3px}to{height:12px}}`;
+#ambP{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:88vh;display:none;flex-direction:column;z-index:12;background:#151a2b;color:#e9ecff;border:1px solid #ffffff1c;border-radius:18px;box-shadow:0 20px 60px #000b,0 0 0 100vmax #0007;font:13px Segoe UI,sans-serif;overflow:hidden}
+#ambP.on{display:flex}
+#ambP .hd{display:flex;align-items:center;gap:14px;padding:16px 20px;background:linear-gradient(120deg,#2a3360,#1b2140);border-bottom:1px solid #ffffff14}
+#ambP .hd h2{margin:0;font-size:18px;flex:1;display:flex;align-items:center;gap:8px}
+#ambP .vol{display:flex;align-items:center;gap:8px;background:#0003;padding:6px 12px;border-radius:99px}
+#ambP .vol input{width:140px}
+#ambP .x{background:#ffffff14;border:0;color:inherit;width:32px;height:32px;border-radius:10px;cursor:pointer;font-size:15px}
+#ambP .x:hover{background:#ff5d5d55}
+#ambP .bd{padding:14px 20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+#ambP .sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.55;font-weight:700;margin-bottom:6px}
+#ambP .now{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-items:center;padding:8px 10px;background:#ffffff08;border-radius:12px}
+#ambP .now .chip{display:inline-flex;align-items:center;gap:6px;background:#7896ff33;border:1px solid #8ea6ff66;border-radius:99px;padding:4px 6px 4px 10px;cursor:pointer;font:inherit;color:inherit}
+#ambP .now .chip.w{background:#4cc9f022;border-color:#4cc9f066}
+#ambP .now .chip i{font-style:normal;opacity:.6}#ambP .now .chip:hover i{opacity:1;color:#ff8080}
+#ambP .now .empty{opacity:.5}
+#ambP .sw{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+#ambP .sw input{display:none}#ambP .sw b{width:38px;height:22px;border-radius:99px;background:#ffffff26;position:relative;transition:.2s}
+#ambP .sw b:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+#ambP .sw input:checked+b{background:#4cc9f0}#ambP .sw input:checked+b:after{left:19px}
+#ambP .pres{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#ambP .pres button{background:#ffffff0d;border:1px solid #ffffff1a;color:inherit;border-radius:12px;padding:10px 8px;cursor:pointer;font:600 12px Segoe UI;display:flex;flex-direction:column;align-items:center;gap:4px}
+#ambP .pres button span{font-size:22px}#ambP .pres button:hover{background:#7896ff33;border-color:#8ea6ff88}
+#ambP .tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ffffff14;padding-bottom:8px}
+#ambP .tabs button{background:none;border:0;color:inherit;opacity:.6;padding:6px 12px;border-radius:9px;cursor:pointer;font:600 13px Segoe UI}
+#ambP .tabs button.on{opacity:1;background:#7896ff33}#ambP .tabs button em{font-style:normal;background:#8ea6ff;color:#151a2b;border-radius:99px;padding:0 6px;margin-left:5px;font-size:11px}
+#ambP .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+#ambP .tile{background:#ffffff08;border:1px solid #ffffff14;border-radius:14px;padding:12px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;transition:.15s}
+#ambP .tile button.t{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+#ambP .tile .ico{font-size:30px;width:56px;height:56px;display:grid;place-items:center;border-radius:16px;background:#ffffff0d;transition:.15s}
+#ambP .tile .nm{font-weight:600;text-align:center;font-size:12px;line-height:1.25}
+#ambP .tile:hover{border-color:#8ea6ff66}
+#ambP .tile.on{background:#7896ff22;border-color:#8ea6ffaa}#ambP .tile.on .ico{background:#8ea6ff55;box-shadow:0 0 18px #8ea6ff77}
+#ambP .tile.w{border-color:#4cc9f077}#ambP .tile.w .ico{background:#4cc9f033}
+#ambP .tile .badge{position:absolute;top:6px;right:8px;font-size:12px}
+#ambP .tile input{width:100%;accent-color:#8ea6ff}
+#ambP .tile .off{height:16px;font-size:11px;opacity:.4}
+#ambP .ft{display:flex;gap:8px;justify-content:space-between;padding:12px 20px;border-top:1px solid #ffffff14;background:#0002}
+#ambP .ft button{background:#ffffff12;border:1px solid #ffffff22;color:inherit;border-radius:10px;padding:7px 14px;cursor:pointer;font:600 12px Segoe UI}
+#ambP .ft button:hover{background:#7896ff44}
+#ambP input[type=range]{accent-color:#8ea6ff}
+#ambP .eq{display:inline-flex;gap:2px;height:14px;align-items:flex-end}#ambP .eq i{width:3px;background:#8ea6ff;animation:ambEq .9s infinite ease-in-out alternate}#ambP .eq i:nth-child(2){animation-delay:.3s}#ambP .eq i:nth-child(3){animation-delay:.6s}
+@keyframes ambEq{from{height:3px}to{height:14px}}`;
 document.head.append(css);
 const P = document.createElement('div'); P.id = 'ambP'; document.body.append(P);
 const fileIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*', multiple: true, hidden: true }); fileIn.onchange = () => { addFiles(fileIn.files); fileIn.value = ''; }; document.body.append(fileIn);
 
+let tab = 'w';
 function render() {
-  const playing = Object.keys(live).length + files.filter(f => f.on).length;
-  P.innerHTML = `<h3><span>🎵 Âm thanh nền${playing ? '<span class="eq"><i></i><i></i><i></i></span>' : ''}</span><button data-x style="background:none;border:0;color:inherit;cursor:pointer;font-size:15px">✖</button></h3>
-  <div class="mv">🔊<input type="range" min="0" max="1" step=".01" value="${state.master}" data-master></div>
-  <label class="wxr"><input type="checkbox" data-wx ${state.wx ? 'checked' : ''}> 🌦️ Nghe âm thanh thời tiết hiện tại</label>
-  <div class="pre">${PRESETS.map((p, i) => `<button data-pre="${i}">${p.name}</button>`).join('')}</div>
-  <div class="list">${CH.map((c, i) => `${CH[i - 1]?.g !== c.g ? `<div class="gh">${GROUPS[c.g]}</div>` : ''}<div class="ch ${state.on[c.id] ? 'on' : live[c.id] ? 'wxon' : ''}"><button class="ic" data-t="${c.id}" title="Bật/tắt">${c.icon}</button><span>${c.name}${W[c.id] && state.wx ? ' <small title="Đang phát theo thời tiết">🌦️</small>' : ''}</span><input type="range" min="0" max="1" step=".01" value="${state.vol[c.id] ?? .5}" data-v="${c.id}"></div>`).join('')}
-  ${files.map((f, i) => `<div class="ch ${f.on ? 'on' : ''}"><button class="ic" data-ft="${i}">🎧</button><span title="${f.name}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.name}</span><input type="range" min="0" max="1" step=".01" value="${f.g.gain.value}" data-fv="${i}"></div>`).join('')}
+  const mine = CH.filter(c => state.on[c.id]), wxOnly = CH.filter(c => !state.on[c.id] && live[c.id]), fon = files.filter(f => f.on);
+  const playing = mine.length + wxOnly.length + fon.length;
+  const count = g => CH.filter(c => c.g === g && live[c.id]).length;
+  const tile = c => { const on = !!state.on[c.id], w = !on && !!live[c.id];
+    return `<div class="tile ${on ? 'on' : w ? 'w' : ''}">${W[c.id] && state.wx ? '<span class="badge" title="Đang phát theo thời tiết">🌦️</span>' : ''}
+      <button class="t" data-t="${c.id}" title="${on ? 'Tắt' : 'Bật'}"><span class="ico">${c.icon}</span><span class="nm">${c.name}</span></button>
+      ${on ? `<input type="range" min="0" max="1" step=".01" value="${state.vol[c.id] ?? .5}" data-v="${c.id}" title="Âm lượng">` : `<span class="off">${w ? 'theo thời tiết' : 'bấm để bật'}</span>`}</div>`; };
+  P.innerHTML = `<div class="hd"><h2>🎵 Âm thanh nền ${playing ? '<span class="eq"><i></i><i></i><i></i></span>' : ''}</h2>
+    <div class="vol" title="Âm lượng tổng">🔊<input type="range" min="0" max="1" step=".01" value="${state.master}" data-master></div>
+    <button class="x" data-x title="Đóng (Esc)">✖</button></div>
+  <div class="bd">
+    <div><div class="sec">Đang phát</div><div class="now">${playing ? [
+      ...mine.map(c => `<button class="chip" data-t="${c.id}" title="Tắt">${c.icon} ${c.name} <i>✕</i></button>`),
+      ...wxOnly.map(c => `<span class="chip w" title="Theo thời tiết">${c.icon} ${c.name} 🌦️</span>`),
+      ...fon.map(f => `<span class="chip">🎧 ${f.name}</span>`)].join('') : '<span class="empty">Chưa có âm thanh nào. Chọn một bộ trộn sẵn hoặc bấm vào ô bên dưới.</span>'}</div></div>
+    <label class="sw"><input type="checkbox" data-wx ${state.wx ? 'checked' : ''}><b></b> 🌦️ Tự phát âm thanh theo thời tiết hiện tại <small style="opacity:.55">(không phát trùng với âm bạn đã bật)</small></label>
+    <div><div class="sec">Bộ trộn sẵn</div><div class="pres">${PRESETS.map((p, i) => { const [ic, ...nm] = p.name.split(' '); return `<button data-pre="${i}"><span>${ic}</span>${nm.join(' ')}</button>`; }).join('')}</div></div>
+    <div><div class="tabs">${Object.entries(GROUPS).map(([g, n]) => `<button data-tab="${g}" class="${tab === g ? 'on' : ''}">${n}${count(g) ? `<em>${count(g)}</em>` : ''}</button>`).join('')}<button data-tab="u" class="${tab === 'u' ? 'on' : ''}">🎧 File của bạn${fon.length ? `<em>${fon.length}</em>` : ''}</button></div></div>
+    <div class="tiles">${tab === 'u'
+      ? files.map((f, i) => `<div class="tile ${f.on ? 'on' : ''}"><button class="t" data-ft="${i}"><span class="ico">🎧</span><span class="nm">${f.name}</span></button><input type="range" min="0" max="1" step=".01" value="${f.g.gain.value}" data-fv="${i}"></div>`).join('') + `<div class="tile"><button class="t" data-add><span class="ico">➕</span><span class="nm">Thêm file âm thanh</span></button><span class="off">mp3, ogg, wav…</span></div>`
+      : CH.filter(c => c.g === tab).map(tile).join('')}</div>
   </div>
-  <div class="tools"><button data-add>➕ Thêm file của bạn</button><button data-stop>⏹ Tắt hết</button></div>`;
+  <div class="ft"><button data-add>➕ Thêm file của bạn</button><button data-stop>⏹ Tắt hết</button></div>`;
 }
 P.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.x != null) P.classList.remove('on');
+  else if (b.dataset.tab) { tab = b.dataset.tab; render(); }
   else if (b.dataset.t) { unlocked = true; const id = b.dataset.t; if (state.on[id]) delete state.on[id]; else state.on[id] = 1; save(); sync(); render(); }
   else if (b.dataset.ft) { const f = files[+b.dataset.ft]; f.on = !f.on; f.on ? f.a.play() : f.a.pause(); render(); }
   else if (b.dataset.pre) { unlocked = true; const mix = PRESETS[+b.dataset.pre].mix; state.on = {}; for (const [id, v] of Object.entries(mix)) { state.vol[id] = v; state.on[id] = 1; } save(); sync(); render(); }
@@ -273,3 +321,33 @@ export function mountAmbient(before) {
   addEventListener('pointerdown', resume, true); addEventListener('keydown', resume, true);
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') P.classList.remove('on'); });
+// ---- mini "island" player: bottom centre while the mixer is closed and something plays ----
+const MI = document.createElement('div'); MI.id = 'ambMini'; document.body.append(MI);
+const mcss = document.createElement('style'); mcss.textContent = `
+#ambMini{position:fixed;left:50%;bottom:14px;transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:11;display:flex;align-items:center;gap:10px;background:#0b0e18f2;color:#eef;border:1px solid #ffffff1f;border-radius:99px;padding:7px 8px 7px 14px;box-shadow:0 10px 30px #0009;font:600 12px Segoe UI;transition:.35s cubic-bezier(.2,1.3,.4,1);cursor:pointer;max-width:70vw}
+#ambMini.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#ambMini:hover{padding-left:18px;box-shadow:0 10px 34px #000b,0 0 0 1px #8ea6ff66}
+#ambMini .ics{display:flex;gap:2px;font-size:16px;overflow:hidden;white-space:nowrap}
+#ambMini .eq{display:inline-flex;gap:2px;height:14px;align-items:flex-end}#ambMini .eq i{width:3px;background:#8ea6ff;animation:ambEq .9s infinite ease-in-out alternate}#ambMini .eq i:nth-child(2){animation-delay:.3s}#ambMini .eq i:nth-child(3){animation-delay:.6s}
+#ambMini.paused .eq i{animation:none;height:3px}
+#ambMini button{border:0;background:#ffffff14;color:inherit;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px}#ambMini button:hover{background:#8ea6ff55}`;
+document.head.append(mcss);
+let muted = false;
+function mini() {
+  const ids = Object.keys(live), fon = files.filter(f => f.on), n = ids.length + fon.length;
+  MI.classList.toggle('on', n > 0 && !P.classList.contains('on')); MI.classList.toggle('paused', muted);
+  if (!n) return;
+  const ics = ids.map(id => CH.find(c => c.id === id)?.icon).concat(fon.map(() => '🎧'));
+  MI.innerHTML = `<span class="eq"><i></i><i></i><i></i></span><span class="ics">${ics.slice(0, 7).join('')}${ics.length > 7 ? ` +${ics.length - 7}` : ''}</span>
+    <span style="opacity:.6">${muted ? 'Tạm dừng' : n + ' âm thanh'}</span>
+    <button data-mp title="${muted ? 'Phát tiếp' : 'Tạm dừng'}">${muted ? '▶' : '⏸'}</button><button data-ms title="Tắt hết">✕</button>`;
+}
+MI.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b?.dataset.mp != null) { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : state.master, ctx.currentTime, .15); files.forEach(f => f.on && (muted ? f.a.pause() : f.a.play())); }
+  else if (b?.dataset.ms != null) { muted = false; if (ctx) master.gain.setTargetAtTime(state.master, ctx.currentTime, .1); P.querySelector('[data-stop]')?.click(); }
+  else { P.classList.add('on'); render(); }
+  mini();
+});
+new MutationObserver(mini).observe(P, { attributes: true, attributeFilter: ['class'], childList: true });
+setInterval(mini, 1500);
