@@ -497,7 +497,7 @@ function applyData(d) {
   // small jobs: processes that belong to no app
   const ROLE_OF = { security: 'guard', system: 'janitor', dev: 'tech', background: 'vendor', app: 'janitor' }, LIM = { guard: 3, janitor: 5, tech: 3, vendor: CARTS.length };
   const cnt = { guard: 0, janitor: 0, tech: 0, vendor: 0 }, want = new Map();
-  const others = all.filter(p => !p.co && S.cats[p.cat] && p.memMB >= (S.minMem ?? 0)).sort((a, b) => b.memMB + b.load * 50 - (a.memMB + a.load * 50));
+  const others = all.filter(p => !p.co && S.cats[p.cat] && p.memMB >= 30).sort((a, b) => b.memMB + b.load * 50 - (a.memMB + a.load * 50));
   for (const p of others) { const r = ROLE_OF[p.cat]; if (cnt[r] < LIM[r]) { cnt[r]++; want.set(p.id, [r, p]); } else reasons.set(p.id, '· không còn việc vặt'); }
   for (const [id, s] of crew) if (!want.has(id)) s.leaving = true;
   const usedCarts = new Set([...crew.values()].filter(s => s.cart && !s.gone).map(s => s.cart));
@@ -688,7 +688,7 @@ const CATS_DESC = { app: 'Chrome, Edge, Photoshop, Discord… (có cửa sổ)',
 $('cats').innerHTML = Object.entries(DEPTS).map(([k, c]) => `<label class="opt"><input type="checkbox" data-c="${k}" ${S.cats[k] ? 'checked' : ''}><span class="dot" style="background:${c.color}"></span><span>${CAT_NAMES[k]}<br><span class="d">${CATS_DESC[k]}</span></span></label>`).join('');
 $('cats').addEventListener('change', e => { S.cats[e.target.dataset.c] = e.target.checked; saveSettings(); lastData && applyData(lastData); });
 const bindRange = (id, key, f) => { const el = $(id), v = $(id + 'v'); el.value = S[key]; v.textContent = f(S[key]); el.oninput = () => { S[key] = +el.value; v.textContent = f(S[key]); saveSettings(); lastData && applyData(lastData); }; };
-bindRange('maxN', 'maxN', v => v); bindRange('minMem', 'minMem', v => v + ' MB');
+bindRange('maxN', 'maxN', v => v);
 $('names').checked = S.names; $('names').onchange = e => { S.names = e.target.checked; saveSettings(); };
 $('shadows').checked = S.shadows; $('shadows').onchange = e => { S.shadows = e.target.checked; saveSettings(); renderer.shadowMap.enabled = S.shadows && S.perf !== 'eco'; scene.traverse(o => o.material && (o.material.needsUpdate = true)); };
 $('setBtn').onclick = () => $('setM').style.display = 'grid';

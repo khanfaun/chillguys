@@ -6,7 +6,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export { THREE };
 
 // ---------- settings ----------
-const DEF = { cats: { app: true, dev: true, security: true, system: false, background: false }, maxN: 60, minMem: 30, names: false, shadows: true, panel: 'main' };
+const DEF = { cats: { app: true, dev: true, security: true, system: false, background: false }, maxN: 60, names: false, shadows: true, panel: 'main' };
 let s; try { s = JSON.parse(localStorage.appcorpSettings || '{}'); } catch { s = {}; }
 export const S = { ...DEF, ...s, cats: { ...DEF.cats, ...(s.cats || {}) } };
 export const saveSettings = () => localStorage.appcorpSettings = JSON.stringify(S);
