@@ -775,6 +775,16 @@ let dn = dayNight(1, lightsOff()), dnT = 0, hudT = 0, signT = 0;
 const clock = new THREE.Clock();
 // ---- performance: frame cap (lower when you're away / in screensaver), adaptive resolution
 const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 2048 }, high: { fps: 0, pr: 1.5, sh: 4096 } };
+// screensaver: draw the building only, without names, company signs, speech bubbles, cash pops, auras, spotlight…
+// (hidden just for the render, then restored, so the game's own show/hide logic is untouched)
+const zenTmp = [];
+function zenHide() {
+  zenTmp.length = 0;
+  scene.traverse(o => { if (o.visible && (o.isSprite || o.userData.fx)) zenTmp.push(o); });
+  for (const e of emps.values()) if (e.aura?.visible) zenTmp.push(e.aura);
+  for (const o of zenTmp) o.visible = false;
+  return zenTmp;
+}
 // ---- tilt-shift (miniature look): sharp band across the middle, blur above and below
 renderer.info.autoReset = false;
 let composer = null, tiltH, tiltV;
@@ -882,7 +892,7 @@ renderer.setAnimationLoop(() => {
   // perf: the sun's shadow map only needs refreshing a few times a second (most geometry is static)
   renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .15 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }
   spotTick();
-  controls.update(); const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0;
+  controls.update(); const zh = zen ? zenHide() : null; const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0; if (zh) for (const o of zh) o.visible = true;
 });
 // ===================== real-machine events (A) =====================
 const NETAPPS = /edge|chrome|firefox|brave|opera|discord|zalo|telegram|slack|teams|zoom|messenger|steam|spotify|chatgpt|claude|onedrive|dropbox/i;
@@ -1004,7 +1014,7 @@ function setZen(on) {
 let bossAway = false, firstData = true, fgCo = null;
 const lastUnread = new Map();
 const spot = new THREE.SpotLight('#fff3c4', 0, 9, .45, .5, 1); spot.castShadow = false; scene.add(spot, spot.target);
-const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }));
+const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide })); cone.userData.fx = true;
 cone.visible = false; scene.add(cone);
 const machP = document.createElement('div'); machP.id = 'machP';
 $('statsP').append(machP);
