@@ -429,6 +429,7 @@ alertsEl.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return
   const stats = document.createElement('div'); stats.id = 'statsP';
   for (const id of ['rev', 'cpu', 'ram', 'gpu', 'net']) { const pill = $(id).closest('.pill'); if (pill) stats.append(pill); }
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '📊'; b.title = 'Số liệu máy thật'; $('setBtn').before(b); document.body.append(stats);
+  { const sb = $('staffBtn'); sb.innerHTML = '📋<span id="staffMode" hidden></span>'; sb.title = 'Công ty'; b.before(sb); }
   b.onclick = () => { const on = stats.classList.toggle('on'), sf = $('staff'); if (on && $('perfP')?.classList.contains('on')) document.querySelector('[title="Hiệu suất"]').click(); if (on) { stats._hid = sf.style.display !== 'none'; sf.style.display = 'none'; } else if (stats._hid) sf.style.display = ''; };
   $('pwPill').title = 'Hạn mức điện: mỗi công ty chỉ được dùng tối đa X% RAM máy thật. App nào vượt → phòng của công ty đó bị cúp điện. Nâng cấp Phòng năng lượng để tăng hạn mức.';
   const st = document.createElement('style');

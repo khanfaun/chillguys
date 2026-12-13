@@ -147,6 +147,7 @@ export function weatherTick(dt, hourNow) {
   }
   // clouds drift with the wind
   clouds.visible = cur.clouds > .02; cloudM.opacity = Math.min(.7, cur.clouds * .8);
+  clouds.visible = controls.getPolarAngle() > .55;   // looking straight down: drifting clouds would only cover the building
   clouds.children.forEach((cl, i) => { cl.position.x += (1.5 + wind * .8) * cl.userData.s * dt; if (cl.position.x > 280) cl.position.x = -280; cl.visible = i < 4 + cur.clouds * 10; });
   // lightning
   flash = Math.max(0, flash - dt * 4); bolt.visible = flash > .3;
