@@ -171,6 +171,9 @@ const PRESETS = [
 ];
 
 const state = Object.assign({ master: .6, vol: {}, on: {}, wx: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const FIRST = !localStorage.getItem(KEY);
+state.wx = true;   // weather sounds are on every time the app opens
+if (FIRST) Object.assign(state.on, { lofi: 1, rain: 1 }), Object.assign(state.vol, { lofi: .6, rain: .3 });   // first launch: the café mix
 const save = () => localStorage.setItem(KEY, JSON.stringify({ master: state.master, vol: state.vol, on: state.on, wx: state.wx, shuffle: state.shuffle }));
 const live = {};   // id -> {on, out, nodes, timer}
 
@@ -267,7 +270,7 @@ document.head.append(css);
 const P = document.createElement('div'); P.id = 'ambP'; document.body.append(P);
 const fileIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*', multiple: true, hidden: true }); fileIn.onchange = () => { addFiles(fileIn.files); fileIn.value = ''; }; document.body.append(fileIn);
 
-let tab = 'w', curPre = -1, nextShuffle = 0;
+let tab = 'w', curPre = FIRST ? PRESETS.findIndex(p => p.name.includes('Quán cà phê')) : -1, nextShuffle = 0;
 const SHUF_MS = 5 * 60 * 1000;
 function applyPreset(i) {
   unlocked = true; curPre = i; const mix = PRESETS[i].mix; state.on = {};
