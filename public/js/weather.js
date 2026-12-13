@@ -73,12 +73,12 @@ const cur = { cloud: 0, fog: 0, rate: 0, wind: 0, dust: 0, heat: 0, cover: 0, cl
 export const look = cur;
 
 // --- particles
-const N = 3500, AREA = 75, TOP = 60;
+const N = 1500, AREA = 75, TOP = 60;
 const rainG = new THREE.BufferGeometry(), rainP = new Float32Array(N * 6); rainG.setAttribute('position', new THREE.BufferAttribute(rainP, 3));
 const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: '#dbe9f7', transparent: true, opacity: .38, depthWrite: false })); rain.frustumCulled = false;
 const ptG = new THREE.BufferGeometry(), ptP = new Float32Array(N * 3); ptG.setAttribute('position', new THREE.BufferAttribute(ptP, 3));
 const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#ffffffaa'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-const pts = new THREE.Points(ptG, new THREE.PointsMaterial({ size: .17, map: dot, transparent: true, depthWrite: false, color: '#ffffff' })); pts.frustumCulled = false;
+const pts = new THREE.Points(ptG, new THREE.PointsMaterial({ size: .14, map: dot, transparent: true, depthWrite: false, color: '#ffffff' })); pts.frustumCulled = false;
 scene.add(rain, pts);
 const vel = new Float32Array(N), sway = new Float32Array(N);
 for (let i = 0; i < N; i++) { const x = rnd(-AREA, AREA), y = rnd(0, TOP), z = rnd(-AREA, AREA); rainP.set([x, y, z, x, y - 1, z], i * 6); ptP.set([x, y, z], i * 3); vel[i] = rnd(.8, 1.2); sway[i] = rnd(0, 6.28); }
@@ -104,9 +104,9 @@ export const strikes = [];   // game.js reads this: lightning hit near the build
 const grey = new THREE.Color('#7d868f'), dustC = new THREE.Color('#c9a26b'), heatC = new THREE.Color('#ffd9a0'), white = new THREE.Color('#ffffff');
 // called from dayNight: tint the sky/fog and dim the sun
 export function skyTint(col, sun, hemi, day) {
-  col.lerp(grey.clone().multiplyScalar(.5 + .5 * day), cur.cloud * .75).lerp(dustC.clone().multiplyScalar(.4 + .6 * day), cur.dust * .8).lerp(heatC, cur.heat * .15 * day);
+  col.lerp(grey.clone().multiplyScalar(.5 + .5 * day), cur.cloud * .75).lerp(dustC.clone().multiplyScalar(.4 + .6 * day), cur.dust * .45).lerp(heatC, cur.heat * .15 * day);
   if (flash > 0) col.lerp(white, flash * .7);
-  scene.fog.near = 320 - 315 * cur.fog; scene.fog.far = 900 - 830 * Math.pow(cur.fog, .7);
+  scene.fog.near = 320 - 220 * cur.fog; scene.fog.far = 900 - 560 * Math.pow(cur.fog, .7);
   sun.intensity *= 1 - .7 * cur.cloud - .3 * cur.dust; hemi.intensity *= 1 + flash * 2.5;
   cloudM.color.copy(white).lerp(grey, cur.cloud).multiplyScalar(.35 + .65 * day);
 }
@@ -146,8 +146,8 @@ export function weatherTick(dt, hourNow) {
     ptG.setDrawRange(0, cnt); ptG.attributes.position.needsUpdate = true;
   }
   // clouds drift with the wind
-  clouds.visible = cur.clouds > .02; cloudM.opacity = Math.min(.92, cur.clouds);
-  clouds.children.forEach((cl, i) => { cl.position.x += (1.5 + wind * .8) * cl.userData.s * dt; if (cl.position.x > 280) cl.position.x = -280; cl.visible = i < 6 + cur.clouds * 20; });
+  clouds.visible = cur.clouds > .02; cloudM.opacity = Math.min(.7, cur.clouds * .8);
+  clouds.children.forEach((cl, i) => { cl.position.x += (1.5 + wind * .8) * cl.userData.s * dt; if (cl.position.x > 280) cl.position.x = -280; cl.visible = i < 4 + cur.clouds * 10; });
   // lightning
   flash = Math.max(0, flash - dt * 4); bolt.visible = flash > .3;
   if (T.bolt) { nextBolt -= dt; if (nextBolt <= 0) { nextBolt = rnd(3, 11); strike(c); } }
