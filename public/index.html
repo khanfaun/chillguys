@@ -68,6 +68,54 @@
 </script>
 </head>
 <body>
+<div id="boot">
+  <style>
+    #boot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+      background:radial-gradient(ellipse at 50% 120%,#3b2a6b 0%,#161a36 45%,#0a0c1a 100%);color:#e8ecff;font-family:'Segoe UI',system-ui,sans-serif;
+      transition:opacity .7s ease, visibility .7s;overflow:hidden}
+    #boot.done{opacity:0;visibility:hidden}
+    #boot .bt-sky{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 12% 18%,#fff8,transparent),radial-gradient(1px 1px at 73% 12%,#fff9,transparent),
+      radial-gradient(1.5px 1.5px at 40% 30%,#fff7,transparent),radial-gradient(1px 1px at 88% 40%,#fff6,transparent),radial-gradient(1px 1px at 25% 45%,#fff5,transparent),
+      radial-gradient(1.5px 1.5px at 60% 8%,#fffa,transparent);animation:tw 4s ease-in-out infinite alternate}
+    @keyframes tw{to{opacity:.4}}
+    #boot .bt-city{display:flex;align-items:flex-end;gap:7px;height:150px;position:relative}
+    #boot .bt-b{width:30px;border-radius:5px 5px 0 0;background:linear-gradient(#5b6cff,#2c2f7a);transform-origin:bottom;
+      box-shadow:0 0 18px #6a7cff44;
+      background-image:linear-gradient(#5b6cff,#2c2f7a),repeating-linear-gradient(#ffe7a0 0 5px,transparent 5px 14px);background-blend-mode:screen}
+    #boot .bt-b::after{content:'';position:absolute}
+    @keyframes grow{to{transform:scaleY(1)}}
+    #boot .bt-b.lit{animation:glow 2.4s ease-in-out infinite alternate}
+    @keyframes glow{to{box-shadow:0 0 30px #ffd56a66;filter:brightness(1.25)}}
+    #boot h1{margin:0;font-size:44px;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,#9fb0ff,#ffd56a,#9fb0ff);background-size:200% 100%;
+      -webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 3s linear infinite}
+    @keyframes sh{to{background-position:-200% 0}}
+    #boot .bt-sub{opacity:.7;margin-top:-16px;font-size:15px}
+    #boot .bootbar{width:280px;height:6px;border-radius:6px;background:#ffffff1a;overflow:hidden}
+    #boot .bootbar i{display:block;height:100%;width:8%;border-radius:6px;background:linear-gradient(90deg,#6a7cff,#ffd56a);transition:width .5s ease}
+    #boot .bt-tip{font-size:14px;opacity:.75;min-height:20px;transition:opacity .4s}
+  </style>
+  <div class="bt-sky"></div>
+  <div class="bt-city">
+    <div class="bt-b" style="height:60px;animation-delay:.05s"></div><div class="bt-b lit" style="height:110px;animation-delay:.15s"></div>
+    <div class="bt-b" style="height:80px;animation-delay:.25s"></div><div class="bt-b lit" style="height:150px;width:40px;animation-delay:.35s"></div>
+    <div class="bt-b" style="height:95px;animation-delay:.45s"></div><div class="bt-b lit" style="height:70px;animation-delay:.55s"></div>
+    <div class="bt-b" style="height:120px;animation-delay:.65s"></div>
+  </div>
+  <h1>AppCorp Tower</h1>
+  <div class="bt-sub">Tòa nhà của bạn đang mở cửa…</div>
+  <div class="bootbar"><i id="bootBar"></i></div>
+  <div class="bt-tip" id="bootTip">Đang dựng tòa nhà…</div>
+  <script>
+    (() => { const tips = ['Đang dựng tòa nhà…', 'Kê bàn ghế, lắp máy tính…', 'Gọi nhân viên đi làm…', 'Bật đèn hành lang…', 'Kiểm tra các app đang chạy trên máy…', 'Pha cà phê cho cả công ty…'];
+      let k = 0, p = 8; const bar = document.getElementById('bootBar'), tip = document.getElementById('bootTip');
+      const t = setInterval(() => { if (!document.getElementById('boot') || document.getElementById('boot').classList.contains('done')) return clearInterval(t);
+        p += (92 - p) * .12; bar.style.width = p + '%';
+        if (++k % 4 === 0) { tip.style.opacity = 0; setTimeout(() => { tip.textContent = tips[(k / 4) % tips.length]; tip.style.opacity = .75; }, 400); } }, 450);
+      window.__bootDone = () => { const b = document.getElementById('boot'); if (!b || b.classList.contains('done')) return; bar.style.width = '100%';
+        setTimeout(() => { b.classList.add('done'); setTimeout(() => b.remove(), 900); }, 350); };
+      setTimeout(() => window.__bootDone && window.__bootDone(), 45000); })();
+  </script>
+</div>
 <div id="top">
   <div id="lvl" title="Số tầng đã mở">🏢</div>
   <div class="pill money" title="Tiền của bạn (tiền thuê nhà)">💵 <span id="money">0</span> <small id="rate">+0/phút</small></div>

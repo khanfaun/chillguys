@@ -913,7 +913,7 @@ renderer.setAnimationLoop(() => {
   // perf: the sun's shadow map only needs refreshing a few times a second (most geometry is static)
   renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .5 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }  // only moving cars need it often; 2×/s is plenty
   spotTick();
-  controls.update(); const zh = zen ? zenHide() : null; const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0; if (zh) for (const o of zh) o.visible = true;
+  controls.update(); const zh = zen ? zenHide() : null; const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); if (!booted && ++bootN > 20) { booted = true; window.__bootDone?.(); } PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0; if (zh) for (const o of zh) o.visible = true;
 });
 // ===================== real-machine events (A) =====================
 const NETAPPS = /edge|chrome|firefox|brave|opera|discord|zalo|telegram|slack|teams|zoom|messenger|steam|spotify|chatgpt|claude|onedrive|dropbox/i;
@@ -1420,7 +1420,7 @@ function addFake(cat, boss = null, team = 0) {
   const p = { id, key: 'fake' + fakeN, name, cat, boss, team, load: rnd(0, 6), gpu: 0, memMB: 300, procs: 1, title: 'dev cheat', fake: true };
   DEV.fake.push(p); return p;
 }
-let shT = 0; const env0 = { hot: false };
+let booted = false, bootN = 0; let shT = 0; const env0 = { hot: false };
 let showFps = false, frames = 0, fpsT = performance.now();
 (function fpsLoop() {
   frames++; const n = performance.now();
