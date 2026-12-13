@@ -30,6 +30,17 @@ const keyOf = n => String(n || '').toLowerCase().replace(/\.exe$/, '');
 const categorize = (k, win) => DEV.has(k) ? 'dev' : SECURITY.has(k) ? 'security' : SYSTEM.has(k) ? 'system' : win || KNOWN[k] ? 'app' : 'background';
 
 let prev = null;
+// real app logos, pulled from each program's .exe once (in the background, one at a time) and kept for the session + in localStorage
+const EXE = new Map(), ICONS = new Map(Object.entries(JSON.parse(localStorage.getItem('appcorpIcons') || '{}'))), tried = new Set(); let iconBusy = false;
+export const iconURL = k => window.__TAURI__ ? iconSrc(k) : '/api/icon/' + encodeURIComponent(k);
+export const iconSrc = k => ICONS.has(k) ? 'data:image/png;base64,' + ICONS.get(k) : null;
+async function pumpIcons(keys) {
+  if (iconBusy) return; iconBusy = true;
+  try { for (const k of keys) { if (ICONS.has(k) || tried.has(k) || !EXE.has(k)) continue; tried.add(k);
+      const b = await window.__TAURI__.core.invoke('icon', { exe: EXE.get(k) }).catch(() => null);
+      if (b) { ICONS.set(k, b); try { localStorage.setItem('appcorpIcons', JSON.stringify(Object.fromEntries(ICONS))); } catch {} } } }
+  finally { iconBusy = false; }
+}
 export async function tauriSnapshot() {
   const d = await window.__TAURI__.core.invoke('sample'), now = Date.now();
   const byPid = new Map(d.procs.map(p => [p.pid, p])), wins = new Map(d.wins.map(w => [w.pid, w]));
@@ -49,6 +60,7 @@ export async function tauriSnapshot() {
   const groups = new Map(), cos = new Map(); let total = 0;
   for (const p of d.procs) {
     const k = keyOf(p.name); if (!k || k === 'idle' || k === 'system idle process') continue;
+    if (p.exe && !EXE.has(k)) EXE.set(k, p.exe);
     const gi = groupOf(p), co = gi.boss || (isApp(gi.key) ? gi.key : null), id = co ? `${co}:${p.pid}` : gi.id;
     let g = groups.get(id); if (!g) groups.set(id, g = { id, key: k, co, cpu: 0, mem: 0, count: 0, title: '', age: 0, hung: false, fg: false });
     g.age = Math.max(g.age, p.age || 0); g.cpu += p.cpu || 0; g.mem += p.mem || 0; g.count++;
@@ -58,12 +70,13 @@ export async function tauriSnapshot() {
   for (const g of groups.values()) {
     const load = Math.max(0, Math.min(100, g.cpu / d.cores)); total += load;
     const e = { id: g.id, key: g.key, co: g.co, name: KNOWN[g.key] || g.key, cat: g.co ? categorize(g.co, true) : categorize(g.key, windowedKeys.has(g.key)),
-      load: +load.toFixed(2), gpu: 0, memMB: Math.round(g.mem / 1048576), procs: g.count, title: g.title.slice(0, 70), icon: false, age: g.age, hung: g.hung, fg: g.fg };
+      load: +load.toFixed(2), gpu: 0, memMB: Math.round(g.mem / 1048576), procs: g.count, title: g.title.slice(0, 70), icon: ICONS.has(g.key), age: g.age, hung: g.hung, fg: g.fg };
     procs.push(e);
-    if (g.co) { let c = cos.get(g.co); if (!c) cos.set(g.co, c = { key: g.co, name: KNOWN[g.co] || g.co, icon: false, load: 0, gpu: 0, memMB: 0, n: 0, title: '', age: 0, hung: false, fg: false });
+    if (g.co) { let c = cos.get(g.co); if (!c) cos.set(g.co, c = { key: g.co, name: KNOWN[g.co] || g.co, icon: ICONS.has(g.co), load: 0, gpu: 0, memMB: 0, n: 0, title: '', age: 0, hung: false, fg: false });
       c.age = Math.max(c.age, e.age); c.hung ||= e.hung; c.fg ||= e.fg; c.load += e.load; c.memMB += e.memMB; c.n++; if (e.title && !c.title) c.title = e.title; }
   }
   procs.sort((a, b) => (b.memMB + b.load * 50) - (a.memMB + a.load * 50));
+  pumpIcons([...cos.keys(), ...procs.slice(0, 40).map(p => p.key)]);
   const companies = [...cos.values()].map(c => ({ ...c, load: +c.load.toFixed(2) })).sort((a, b) => b.memMB - a.memMB);
   const dt = prev ? (now - prev.t) / 1000 : 0;
   const net = prev && dt ? { rx: Math.max(0, (d.net.rx - prev.rx) / dt), tx: Math.max(0, (d.net.tx - prev.tx) / dt) } : { rx: 0, tx: 0 };

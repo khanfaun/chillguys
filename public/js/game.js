@@ -1,6 +1,6 @@
 // Game: economy (rent), power grid, build/upgrade shop, staff panel, data sync, main loop.
 import { demoSnapshot } from './demo.js';
-import { tauriSnapshot } from './procs.js';
+import { tauriSnapshot, iconURL } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
 import { Employee, Staff, Pet, people, pickables, ROLES, coColor } from './people.js';
@@ -179,10 +179,10 @@ const logoImg = new Map();
 function logoOf(co) {
   let o = logoImg.get(co); if (!o) logoImg.set(co, o = { img: null, ok: false, tried: false });
   const c = COS.get(co);
-  if (!o.tried && c?.icon) { o.tried = true; const im = new Image(); im.onload = () => { o.img = im; o.ok = true; for (const r of leasesOf(co)) drawSign(r); }; im.src = '/api/icon/' + encodeURIComponent(co); }
+  if (!o.tried && c?.icon) { o.tried = true; const im = new Image(); im.onload = () => { o.img = im; o.ok = true; for (const r of leasesOf(co)) drawSign(r); }; im.src = iconURL(co); }
   return o;
 }
-const logoHTML = co => COS.get(co)?.icon ? `<img src="/api/icon/${encodeURIComponent(co)}" style="width:18px;height:18px;vertical-align:-4px;border-radius:4px">` : `<span class="dot" style="display:inline-block;background:${coColor(co)}"></span>`;
+const logoHTML = co => COS.get(co)?.icon ? `<img src="${iconURL(co)}" style="width:18px;height:18px;vertical-align:-4px;border-radius:4px">` : `<span class="dot" style="display:inline-block;background:${coColor(co)}"></span>`;
 // company sign floating over every rented room
 const signs = new Map();
 function drawSign(r) {
@@ -642,7 +642,7 @@ function renderHUD() {
   if (cardRoom) { const b = $('cardBuy'); if (b) b.disabled = !(G.money >= upgradeCost(cardRoom) && cardRoom.f < bstate.floorsOpen); }
 }
 // staff panel: main / full / off
-const MODES = ['main', 'full', 'off'], MODE_NAMES = { main: 'Công ty', full: 'Toàn bộ', off: 'Ẩn' };
+const MODES = ['main', 'full', 'off'], MODE_NAMES = { main: 'Công ty', full: 'Công ty', off: 'Công ty' };
 function applyPanel() {
   $('staff').style.display = S.panel === 'main' ? '' : 'none'; $('staff').classList.toggle('min', !!S.panelMin); $('stMin').textContent = S.panelMin ? '▸' : '▾';
   $('fullM').style.display = S.panel === 'full' ? 'grid' : 'none';
@@ -651,7 +651,7 @@ function applyPanel() {
 $('stMin').onclick = () => { S.panelMin = !S.panelMin; saveSettings(); applyPanel(); };
 $('stX').onclick = () => { S.panel = 'off'; saveSettings(); applyPanel(); };
 $('stFull').onclick = () => { S.panel = 'full'; saveSettings(); applyPanel(); };
-$('staffBtn').onclick = () => { S.panel = MODES[(MODES.indexOf(S.panel) + 1) % 3]; saveSettings(); applyPanel(); };
+$('staffBtn').onclick = () => { S.panel = S.panel === 'main' && $('staff').style.display !== 'none' ? 'off' : 'main'; saveSettings(); applyPanel(); };
 function phase() { const h = hourNow(); if (CLOCK.day % 7 === 0) return '🏖️'; if (h < 7.3 || h >= 18.3) return '🌙'; if (h < 8.5) return '🚌'; if (h >= 11.5 && h < 12.5) return '🍜'; if ((h >= 10 && h < 10.25) || (h >= 15 && h < 15.25)) return '☕'; if (h >= 17.2) return '🚌'; return '💼'; }
 function renderList(arr) {
   if (S.panel !== 'main' || S.panelMin) return;

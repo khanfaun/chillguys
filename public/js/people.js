@@ -13,6 +13,7 @@ function driveChar(C, M) {   // copy our procedural rig angles onto the Kenney b
 }
 import { FH, ROOMS, spots, coreRooms, floors, DEPTS, state as bstate, ENT_X, EX, EZ, Z0, Z1, CW, X1, K, corrPoint } from './building.js';
 import { navPath, isFree } from './nav.js';
+import { iconURL } from './procs.js';
 
 export const people = new Set();
 export const pickables = [];
@@ -423,7 +424,7 @@ export class Employee extends Person {
       t.needsUpdate = true;
     };
     draw(null);
-    if (this.p.icon) { const img = new Image(); img.onload = () => draw(img); img.src = '/api/icon/' + encodeURIComponent(this.p.key); }
+    if (this.p.icon) { const img = new Image(); img.onload = () => draw(img); img.src = iconURL(this.p.key); }
     sp.scale.set(.62 / K, .62 / K, 1); sp.position.y = 2.3; this.g.add(sp); this.avatar = sp;
   }
   leaveChat() { if (this.chat) { this.chat.n--; if (this.chat.n <= 0) circles.splice(circles.indexOf(this.chat), 1); this.chat = null; } }

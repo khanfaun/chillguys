@@ -75,6 +75,21 @@ fn nvidia() -> Value {
     }
 }
 
+/// Real app logo: the icon embedded in the program's .exe, as a base64 PNG (Windows' own System.Drawing, no window shown).
+#[tauri::command]
+async fn icon(exe: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ps = "Add-Type -AssemblyName System.Drawing; $i=[System.Drawing.Icon]::ExtractAssociatedIcon($env:ICON_EXE); if($i){$m=New-Object System.IO.MemoryStream; $i.ToBitmap().Save($m,[System.Drawing.Imaging.ImageFormat]::Png); [Convert]::ToBase64String($m.ToArray())}";
+        let mut c = std::process::Command::new("powershell.exe");
+        c.args(["-NoProfile", "-NonInteractive", "-Command", ps]).env("ICON_EXE", &exe);
+        #[cfg(windows)]
+        { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }
+        let o = c.output().ok()?;
+        let b = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        if b.len() > 40 { Some(b) } else { None }
+    }).await.ok().flatten()
+}
+
 #[tauri::command]
 fn sample(st: tauri::State<Mutex<Sampler>>) -> Value {
     let mut s = st.lock().unwrap();
@@ -117,7 +132,7 @@ pub fn run() {
     sys.refresh_processes(ProcessesToUpdate::All, true);
     tauri::Builder::default()
         .manage(Mutex::new(Sampler { sys, nets: Networks::new_with_refreshed_list(), n: 0, gpu: Value::Null }))
-        .invoke_handler(tauri::generate_handler![sample])
+        .invoke_handler(tauri::generate_handler![sample, icon])
         .run(tauri::generate_context!())
         .expect("error while running AppCorp");
 }
