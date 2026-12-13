@@ -1260,6 +1260,31 @@ setInterval(() => {
   setInterval(draw, 1000);
 }
 
+// ===================== only one panel / modal open at a time =====================
+// Whatever becomes visible (companies panel, full table, 📊, ⏱️, room card, any modal) closes all the others.
+{
+  const FIXED = ['staff', 'statsP', 'perfP', 'card'];
+  const panels = () => [...FIXED.map(id => $(id)).filter(Boolean), ...document.querySelectorAll('.modal')];
+  const isOn = el => el.id === 'statsP' || el.id === 'perfP' ? el.classList.contains('on') : el.id === 'card' ? !!el.innerHTML.trim() && getComputedStyle(el).display !== 'none' : getComputedStyle(el).display !== 'none';
+  const hide = el => {
+    if (el.id === 'statsP' || el.id === 'perfP') el.classList.remove('on');
+    else if (el.id === 'card') showCard(null);
+    else el.style.display = 'none';
+  };
+  const was = new Map();
+  let busy = false;
+  const check = () => {
+    if (busy) return; busy = true;
+    const now = panels(), opened = now.filter(el => isOn(el) && !was.get(el));
+    if (opened.length) { const keep = opened[opened.length - 1]; for (const el of now) if (el !== keep && isOn(el)) hide(el); }
+    for (const el of now) was.set(el, isOn(el));
+    busy = false;
+  };
+  const mo = new MutationObserver(check);
+  mo.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'], subtree: true, childList: true });
+  for (const el of panels()) was.set(el, isOn(el));
+}
+
 window.__game = { renderer, autoPerfTick, log, missionsUI, dayEnd, setZen: v => setZen(v), statsUI, dark, inviteSend, flyTo, G, emps, ROOMS, people, COS, crew, offers: () => offers, answerOffer };
 for (const r of ROOMS) if (G.leases[r.id]) drawSign(r);
 
