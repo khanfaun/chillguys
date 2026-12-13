@@ -55,7 +55,7 @@ function setView(v) {
   const pr = ROOMS.find(r => r.type === 'power'); roof.userData.solar.visible = pr.level >= 2;
   const ty = v === NF ? FH * bstate.floorsOpen : v * FH, d = ty - controls.target.y;
   controls.target.y += d; cam.position.y += d;
-  renderFloors();
+  renderFloors(); if (typeof visTick === 'function') visTick();
 }
 function renderFloors() {
   const c = Array(NF).fill(0); for (const p of people) if (!p.outside && p.floorNow) c[p.floorNow()]++;
@@ -1059,6 +1059,18 @@ function visTick() {
   for (const p of people) if (!p.outside && p.floorNow && !p.hidden) p.g.visible = view !== NF && p.floorNow() === view;
 }
 setInterval(visTick, 200);
+// warm-up: compile every shader and upload every texture of all floors once, so showing a floor later doesn't stall
+function prewarm() {
+  const saved = [];
+  scene.traverse(o => { if (!o.visible && (o.isGroup || o.isMesh)) { saved.push(o); o.visible = true; } });
+  try {
+    renderer.compile(scene, cam);
+    scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'emissiveMap', 'alphaMap']) if (m[k] && !m[k].userData.warm) { renderer.initTexture(m[k]); m[k].userData.warm = true; } });
+  } catch (e) { console.warn('prewarm', e); }
+  for (const o of saved) o.visible = false;
+  visTick();
+}
+setTimeout(prewarm, 4000); setTimeout(prewarm, 20000);   // again once the late models / employees are in
 
 // ===================== missions =====================
 const MISSIONS = [
