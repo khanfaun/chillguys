@@ -1,4 +1,4 @@
-// AppCorp desktop shell. The only native thing it does is READ a snapshot of the machine:
+// Chill Corp desktop shell. The only native thing it does is READ a snapshot of the machine:
 // running processes (name, parent, CPU, RAM), visible window titles, foreground app, idle time,
 // battery, disks, network totals. Nothing is written, nothing is sent anywhere.
 use serde_json::{json, Value};
@@ -134,5 +134,5 @@ pub fn run() {
         .manage(Mutex::new(Sampler { sys, nets: Networks::new_with_refreshed_list(), n: 0, gpu: Value::Null }))
         .invoke_handler(tauri::generate_handler![sample, icon])
         .run(tauri::generate_context!())
-        .expect("error while running AppCorp");
+        .expect("error while running Chill Corp");
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AppCorp Tower",
+  "productName": "Chill Corp",
   "version": "0.1.0",
   "identifier": "io.github.khanfaun.appcorp",
   "build": {
@@ -9,7 +9,7 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "title": "AppCorp Tower", "width": 1400, "height": 860, "minWidth": 900, "minHeight": 600, "maximized": true, "backgroundColor": "#0a0c1a" }
+      { "title": "Chill Corp", "width": 1400, "height": 860, "minWidth": 900, "minHeight": 600, "maximized": true, "backgroundColor": "#0a0c1a" }
     ],
     "security": {
       "csp": null

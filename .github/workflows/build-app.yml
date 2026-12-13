@@ -31,7 +31,7 @@ jobs:
           Get-FileHash $f -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($f.Name)" } | Tee-Object SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: AppCorp-windows
+          name: ChillCorp-windows
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             SHA256SUMS.txt

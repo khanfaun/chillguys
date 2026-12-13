@@ -14,7 +14,7 @@ const KNOWN = {
   pwsh: 'PowerShell 7', cmd: 'CMD', bun: 'Bun', deno: 'Deno', go: 'Go', cargo: 'Cargo', rustc: 'Rust', conhost: 'Console Host',
   msmpeng: 'Defender', nissrv: 'Defender Net', mpdefendercoreservice: 'Defender Core', securityhealthservice: 'Security Health',
   securityhealthsystray: 'Security Tray', smartscreen: 'SmartScreen', lsass: 'LSASS (Auth)', 'secure system': 'Secure System',
-  avp: 'Kaspersky', mbamservice: 'Malwarebytes', avastsvc: 'Avast', ekrn: 'ESET', appcorp: 'AppCorp',
+  avp: 'Kaspersky', mbamservice: 'Malwarebytes', avastsvc: 'Avast', ekrn: 'ESET', appcorp: 'Chill Corp', chillcorp: 'Chill Corp',
   svchost: 'Svchost', dwm: 'Window Manager', system: 'Kernel', 'memory compression': 'Mem Compress', csrss: 'CSRSS',
   services: 'Services', wininit: 'WinInit', winlogon: 'WinLogon', spoolsv: 'Print Spooler', searchindexer: 'Search Indexer',
   audiodg: 'Audio Engine', wmiprvse: 'WMI', registry: 'Registry', fontdrvhost: 'Font Driver', runtimebroker: 'Runtime Broker',

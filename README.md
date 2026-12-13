@@ -1,4 +1,4 @@
-# AppCorp Tower
+# Chill Corp
 
 3D tycoon web game (Three.js): the apps running on your PC become companies renting offices in your tower.
 

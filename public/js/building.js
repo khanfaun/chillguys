@@ -41,6 +41,7 @@ export const TYPES = {
   library:    { name: 'Thư viện', icon: '📚', cost: 5000, power: [1, 2, 2], tex: 'wood' },
   restroom:   { name: 'Nhà vệ sinh', icon: '🚻', cost: 0, power: [1, 1, 2], tex: 'tile', tile: 1 },
   tech:       { name: 'Phòng Kỹ thuật', icon: '🔧', cost: 0, power: [1, 1, 1], tex: 'grid', tile: 1.5 },
+  hq:         { name: 'Trụ sở Chill Corp', icon: '🏛️', cost: 0, power: [2, 3, 4], tex: 'herring' },
   hall:       { name: 'Sảnh trung tâm', icon: '⛲', cost: 0, power: [1, 2, 2], tex: 'marble', tile: 4 },
 };
 // Each floor: its own maze of corridors and rooms of different sizes.
@@ -62,10 +63,10 @@ export const PLAN = [
      [-6,4,4,11,'n','office'],[4,4,16,11,'n','office'],[16,-9,26,4,'w','office'],[26,-9,36,4,'n','office'],[16,4,26,11,'s','server'],[26,4,36,11,'s','office'],
      [-29,14,-17,22,'n','restroom',{lvl:1}],[-17,14,-5,22,'n','office'],[-5,14,8,22,'n','office'],[8,14,22,22,'n','office'],[22,14,36,22,'n','office'],[-36,2.2,-29,22,'n','library']] },
  { corr: [[-29,-9,36,-6],[20,-6,23,9],[-14,9,36,12],[-14,-6,-11,9]],
-   rooms: [[-29,-22,-18,-9,'s','nap'],[-18,-22,-6,-9,'s','office'],[-6,-22,6,-9,'s','office'],[6,-22,19,-9,'s','office'],[19,-22,36,-9,'s','office'],
+   rooms: [[-29,-22,-18,-9,'s','nap'],[-18,-22,-6,-9,'s','office'],[-6,-22,6,-9,'s','office',{gone:1}],[6,-22,19,-9,'s','office',{gone:1}],[19,-22,36,-9,'s','office',{gone:1}],
      [23,-6,36,3,'w','sauna'],[23,3,36,9,'w','office'],[-11,-6,4,9,'s','library'],[4,-6,20,2,'n','office'],[4,2,20,9,'s','massage'],
      [-29,-6,-14,4,'n','office'],[-29,4,-14,12,'e','office'],[-29,12,-12,22,'n','restroom',{lvl:1}],[-12,12,2,22,'n','office'],[2,12,14,22,'n','office'],
-     [14,12,24,22,'n','office'],[24,12,36,22,'n','office'],[-36,2.2,-29,22,'n','petpark']] },
+     [14,12,24,22,'n','office'],[24,12,36,22,'n','office'],[-36,2.2,-29,22,'n','petpark'],[-6,-22,36,-9,'s','hq',{lvl:3}]] },
 ];
 // rooms built around a screen must have their back wall (screen) far from the camera: face s or e. Swap types if not.
 { const SCR = ['cinema', 'playstation', 'karaoke', 'arcade', 'meeting'], FIX = ['lobby', 'restroom', 'hall', 'tech', 'power', 'server'];
@@ -101,6 +102,7 @@ const STYLES = {
   meeting: [{ tex: 'carpet', tint: '#a3b1c6', wall: '#edf1f7', fab: '#1d3557', wood: '#5a3d2b' }, { tex: 'wood', tint: '#ffffff', wall: '#f3ede4', fab: '#bc4749', wood: '#8b5e3c' }, { tex: 'carpet', tint: '#b7c4a8', wall: '#eff3ea', fab: '#344e41', wood: '#c8a27a' }],
   nap: [{ tex: 'carpet', tint: '#c6b8d8', wall: '#efeaf7', fab: '#6d597a', wood: '#d4b896' }],
   lobby: [{ tex: 'marble', tint: '#ffffff', wall: '#efe9df', fab: '#1f6f78', wood: '#6b4226' }],
+  hq: [{ tex: 'herring', tint: '#b98b62', wall: '#1f2a44', fab: '#7a1f2b', wood: '#3b2418', chair: 'chairModernFrameCushion', desk: 'tableGlass' }],
 };
 export const CORR = PLAN.map(F => F.corr);
 const RR_THEMES = [
@@ -112,11 +114,12 @@ const RR_THEMES = [
 const FLOOR_MULT = [1, 1.4, 2, 3];
 export const ROOMS = [];
 PLAN.forEach((F, f) => F.rooms.forEach(([x0, z0, x1, z1, face, type, o = {}], i) => {
+  if (o.gone) return;
   const ns = face === 's' || face === 'n', W = ns ? x1 - x0 : z1 - z0, D = ns ? z1 - z0 : x1 - x0;
   const r = { id: `${f}-${i}`, f, face, type, x0, x1, z0, z1, W, D, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, rot: { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[face],
     level: o.lvl || 0, spots: [], anim: [], num: `${f + 1}${String(i + 1).padStart(2, '0')}`,
     cost: Math.round(TYPES[type].cost * FLOOR_MULT[f] * (type === 'office' ? Math.max(.7, W * D / 200) : 1) / 50) * 50 };
-  r.name = type === 'office' ? `${TYPES.office.icon} VP ${r.num}${['', ' S', ' M', ' L'][W * D >= 150 ? 3 : W * D >= 105 ? 2 : 1]}` : `${TYPES[type].icon} ${TYPES[type].name}`;
+  r.name = type === 'hq' ? '🏛️ Trụ sở Chill Corp' : type === 'office' ? `${TYPES.office.icon} VP ${r.num}${['', ' S', ' M', ' L'][W * D >= 150 ? 3 : W * D >= 105 ? 2 : 1]}` : `${TYPES[type].icon} ${TYPES[type].name}`;
   r.tier = W * D >= 150 ? 3 : W * D >= 105 ? 2 : 1;
   r.dX = o.dx ?? (type === 'lobby' ? 0 : -W / 2 + 1.4);
   { const h = (f * 31 + i * 17) % 997, P = STYLES[type]; if (P) { const st = P[h % P.length]; r.sty = st; r.tex = st.tex; r.tint = st.tint; r.wallColor = st.wall; } }
@@ -342,6 +345,71 @@ const B_ = {
     for (const [x, z] of cells.slice(0, [4, 6, 9][L - 1])) { B(g, .8, .02, 1.9, pick(['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#b197fc']), x, .01, z, 0, { cs: false }); add(x, z + .6, Math.PI, 'yoga', { kind: 'leisure', back: -1.2 }); }
     for (const [x, z] of [[-4.2, -6.2], [6.2, -6.2], [6.2, 6.2]]) bigPlant(g, x, z);
     B(g, .5, .9, .5, '#333', -4, 0, 6); for (let k = 0; k < 4; k++) CY(g, .05, 2, '#9bbf5a', 6.6 - k * .25, 0, 2 + k * .4, { seg: 6 });
+  },
+  // the owner's penthouse: staff pods in the middle, lounge + bar by the door, glass-walled CEO suite with a logo wall on the right
+  hq(g, r, L, add) {
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, BZ = -D2 + .45, GOLD = '#d4a24c', NAVY = '#1f2a44';
+    const gold = { m: { metalness: .8, roughness: .3 } };
+    // red carpet runner from the door into the room, gold trim along the back wall
+    B(g, 2 * W2 - 9, .02, 1.6, '#7a1f2b', 1.5, .01, D2 - 2.2, 0, { cs: false }); B(g, 2 * W2 - 9, .025, .08, GOLD, 1.5, .01, D2 - 3, 0, { cs: false }); B(g, 2 * W2 - 9, .025, .08, GOLD, 1.5, .01, D2 - 1.4, 0, { cs: false });
+    B(g, 2 * W2 - .4, .08, .06, GOLD, 0, 2.35, -D2 + .1, 0, { cs: false, ...gold }); B(g, 2 * W2 - .4, .08, .06, GOLD, 0, .1, -D2 + .1, 0, { cs: false, ...gold });
+    // --- left: reception + lounge + bar (lane by the door stays clear) ---
+    const LX = -W2 + 5;
+    B(g, 3.2, 1.05, .9, NAVY, LX + 1, 0, -1.2); B(g, 3.3, .06, 1, GOLD, LX + 1, 1.05, -1.2, 0, gold);   // reception desk
+    chair(g, LX + 1, -2.3, 0, '#3b2418'); add(LX + 1, -2.3, 0, 'desk', { kind: 'desk', back: .85 });
+    lounge(g, add, LX - .2, 3.6, Math.PI, 'lounge', '#7a1f2b', 3); lounge(g, add, LX + 3.2, 2, -Math.PI / 2, 'lounge', '#7a1f2b', 2);
+    CY(g, .7, .42, '#3b2418', LX + 1.2, 0, 2.1, { seg: 20 }); CY(g, .72, .04, GOLD, LX + 1.2, .42, 2.1, { seg: 20, ...gold });
+    for (let i = 0; i < 6; i++) { B(g, .9, 1.1, .6, '#3b2418', LX - 2.2 + i * 1, 0, BZ); B(g, .95, .05, .65, '#f3efe6', LX - 2.2 + i * 1, 1.1, BZ, 0, { cs: false }); }   // bar
+    for (let i = 0; i < 5; i++) CY(g, .05, .3, pick(['#7a1f2b', '#2a9d8f', '#d4a24c', '#e9ecef']), LX - 2 + i * 1.1, 1.15, BZ - .1, { seg: 8, cs: false });
+    for (let i = 0; i < 3; i++) { stool(g, LX - 1.6 + i * 1.6, BZ + 1.1, '#7a1f2b', .7); add(LX - 1.6 + i * 1.6, BZ + 1.1, Math.PI, 'brew', { kind: 'leisure', back: -.7, stand: true }); }
+    bigPlant(g, -W2 + .8, -D2 + .8); bigPlant(g, LX + 4.4, -D2 + .8);
+    // --- middle: Chill Corp's own staff, premium pods ---
+    const x0 = LX + 6.2, x1 = 4;
+    for (let px = x0 + 2.3; px < x1 - 1.5; px += 5) for (const pz of [-3.2, 1.6]) {
+      rug(g, px, pz, 4.6, 3.9, '#2c3e66'); B(g, 3.4, .45, .06, '#3b2418', px, .74, pz, 0); B(g, 3.4, .04, .1, GOLD, px, 1.19, pz, 0, { cs: false, ...gold });
+      for (const sx of [-.86, .86]) { deskUnit(g, r, px + sx, pz, 1, 3, '#8fb8d8', add); deskUnit(g, r, px + sx, pz, -1, 3, '#8fb8d8', add); }
+    }
+    // --- right: CEO suite behind a glass wall ---
+    const GX = x1 + .6, CX = (GX + W2) / 2;
+    const glass = new THREE.MeshStandardMaterial({ color: '#a8dcf5', roughness: .05, metalness: .1, transparent: true, opacity: .28 });
+    for (const [z0, z1] of [[-D2 + .2, D2 - 3.6]]) { const gw = new THREE.Mesh(BOXGEO(), glass); gw.scale.set(.06, 2.4, z1 - z0); gw.position.set(GX, 0, (z0 + z1) / 2); gw.userData.dyn = true; g.add(gw);
+      B(g, .1, .06, z1 - z0, GOLD, GX, 2.4, (z0 + z1) / 2, 0, gold); B(g, .1, .06, z1 - z0, GOLD, GX, 0, (z0 + z1) / 2, 0, gold); }
+    // logo wall
+    B(g, 7, 2.2, .12, NAVY, CX, .15, -D2 + .14);
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), new THREE.MeshBasicMaterial({ map: textTex('🏛️ Chill Corp', { color: '#ffd77a', w: 1024, h: 220, font: 'bold 150px Segoe UI' }), transparent: true }));
+    logo.position.set(CX, 1.35, -D2 + .22); logo.userData.dyn = true; g.add(logo);
+    const glow = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#ffd77a' })); glow.scale.set(6.6, .05, .05); glow.position.set(CX, .45, -D2 + .25); glow.userData.dyn = true; g.add(glow);
+    r.anim.push(t => glow.material.color.setHSL(.11, .9, .55 + Math.sin(t * 1.5) * .12));
+    for (const sx of [-4.3, 4.3]) shelf(g, CX + sx, BZ + .1, 0, 1.6, 2.1, '#3b2418');
+    // CEO desk: big wooden desk, three monitors, leather chair, facing the room
+    const DZ = -2.6;
+    B(g, 3.2, .08, 1.3, '#3b2418', CX, .74, DZ); B(g, 3.1, .74, .12, '#2a180f', CX, 0, DZ - .55); for (const sx of [-1.5, 1.5]) B(g, .12, .74, 1.2, '#2a180f', CX + sx, 0, DZ);
+    B(g, 3.25, .03, 1.35, GOLD, CX, .82, DZ, 0, { cs: false, ...gold });
+    const scr = [];
+    for (const mx of [-.62, 0, .62]) { B(g, .58, .38, .04, '#111', CX + mx, .95, DZ - .35, mx * -.5); scr.push(screenPlane(g, .52, .32, CX + mx, 1.13, DZ - .32, mx * -.5, '#1b2740')); }
+    CY(g, .1, .25, GOLD, CX + 1.25, .82, DZ + .3, { seg: 12, ...gold }); SP(g, .12, GOLD, CX + 1.25, 1.17, DZ + .3, { seg: 12, ...gold });   // little trophy
+    chair(g, CX, DZ - 1.05, 0, '#3b2418'); add(CX, DZ - 1.05, 0, 'desk', { kind: 'desk', back: .85, screens: scr });
+    // glass meeting table with eight seats
+    const MZ = 3.2;
+    B(g, 4.6, .06, 1.5, '#cfe8f5', CX, .74, MZ, 0, { m: { transparent: true, opacity: .6, roughness: .05 } }); for (const sx of [-1.9, 1.9]) B(g, .1, .74, 1.2, GOLD, CX + sx, 0, MZ, 0, gold);
+    for (let i = 0; i < 4; i++) { const x = CX - 1.65 + i * 1.1;
+      chair(g, x, MZ - 1.15, 0, '#7a1f2b'); add(x, MZ - 1.15, 0, 'meeting', { kind: 'meet', back: .8 });
+      chair(g, x, MZ + 1.15, Math.PI, '#7a1f2b'); add(x, MZ + 1.15, Math.PI, 'meeting', { kind: 'meet', back: .8 }); }
+    bigPlant(g, W2 - .8, -D2 + .8); bigPlant(g, W2 - .8, D2 - .8); bigPlant(g, GX + .8, D2 - 3.9);
+    lampLight(g, GX + .9, -D2 + 1.2, 1.7); lampLight(g, W2 - .9, 0, 1.7);
+    // navy carpet with a gold border under the whole CEO suite
+    B(g, W2 - GX - .6, .02, 2 * D2 - 4.2, GOLD, CX, .008, -1.75, 0, { cs: false }); B(g, W2 - GX - 1, .025, 2 * D2 - 4.6, '#34497a', CX, .01, -1.75, 0, { cs: false });
+    // gold columns along the red carpet
+    for (let x = LX + 5.5; x < W2 - 1; x += 7.5) { CY(g, .28, 2.4, '#f3efe6', x, 0, D2 - 3.6, { seg: 16 }); CY(g, .36, .14, GOLD, x, 0, D2 - 3.6, { seg: 16, ...gold }); CY(g, .36, .14, GOLD, x, 2.28, D2 - 3.6, { seg: 16, ...gold }); }
+    // aquarium wall in the lounge
+    { const AX = LX + 2.2, AZ = -D2 + .5; B(g, 3.4, .5, .8, '#2a180f', AX + 2.6, 0, AZ + 1.3);
+      const tank = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#2b8fd6', transparent: true, opacity: .75 })); tank.scale.set(3.3, 1.4, .7); tank.position.set(AX + 2.6, .5, AZ + 1.3); tank.userData.dyn = true; g.add(tank);
+      const fish = new THREE.Group(); fish.position.set(AX + 2.6, 1.2, AZ + 1.3); fish.userData.dyn = true; g.add(fish);
+      for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(geo('sp6', () => new THREE.SphereGeometry(1, 6, 4)), new THREE.MeshBasicMaterial({ color: pick(['#ff9f1c', '#ffd166', '#ef476f', '#06d6a0']) })); f.scale.set(.14, .07, .05); f.userData.k = i; fish.add(f); }
+      r.anim.push(t => fish.children.forEach(f => { const k = f.userData.k; f.position.set(Math.sin(t * .5 + k * 1.7) * 1.4, Math.sin(t * .9 + k) * .4, Math.cos(t * .7 + k) * .2); f.rotation.y = Math.cos(t * .5 + k * 1.7) > 0 ? 0 : Math.PI; }));
+      r.anim.push(t => tank.material.color.setHSL(.57 + Math.sin(t * .3) * .02, .65, .48)); }
+    // CEO suite sofa corner
+    lounge(g, add, W2 - 1.4, -D2 + 3.2, -Math.PI / 2, 'lounge', '#3b2418', 2);
   },
   meeting(g, r, L, add) {
     const len = [3.6, 5, 6.4][L - 1], per = [3, 4, 5][L - 1];
@@ -740,7 +808,7 @@ export function buildRoom(r) {
   if (r.level > 0) {
     plane(g, -hw, -hd, hw, hd, .01, TEX[r.tex || T.tex], (T.tile || 2) / K, r.tint || T.tint || '#fff');
     RB.on = true; B_[r.type](g, r, r.level, add);
-    if (!['restroom', 'hall', 'office', 'tech', 'cinema', 'playstation', 'karaoke', 'library'].includes(r.type)) { decorate(g, r, r.level, add); fill(g, r, r.level, add); }
+    if (!['hq', 'restroom', 'hall', 'office', 'tech', 'cinema', 'playstation', 'karaoke', 'library'].includes(r.type)) { decorate(g, r, r.level, add); fill(g, r, r.level, add); }
     RB.on = false;
   } else {
     plane(g, -hw, -hd, hw, hd, .01, TEX.concrete, 3 / K);

@@ -1,4 +1,4 @@
-// AppCorp server: reads the real Windows process tree + performance counters and serves the game.
+// Chill Corp server: reads the real Windows process tree + performance counters and serves the game.
 // Run: node server.js  ->  http://localhost:5173
 const http = require('http');
 const fs = require('fs');
@@ -8,7 +8,7 @@ const { execFile, spawn } = require('child_process');
 
 const PORT = 5173, POLL_MS = 2000, CORES = os.cpus().length;
 
-const KNOWN = {
+const KNOWN = { appcorp: 'Chill Corp', chillcorp: 'Chill Corp',
   photoshop: 'Photoshop', illustrator: 'Illustrator', afterfx: 'After Effects', 'adobe premiere pro': 'Premiere',
   chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', opera: 'Opera', brave: 'Brave',
   code: 'VS Code', devenv: 'Visual Studio', discord: 'Discord', spotify: 'Spotify', slack: 'Slack',
@@ -210,6 +210,6 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`AppCorp running: http://localhost:${PORT}`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Chill Corp running: http://localhost:${PORT}`));
 
 poll();

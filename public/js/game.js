@@ -130,7 +130,7 @@ function showCard(r) {
       <div class="kv"><span>📄 Hợp đồng</span><b>còn ${Math.max(0, (L.end || 0) - dayNow()).toFixed(1)} tháng</b></div>
       <div class="kv"><span>${satIcon(L.co)} Hài lòng</span><b>${Math.round(G.sat[L.co] ?? 60)}/100</b></div>
       <div class="kv"><span>💻 Đang làm</span><b>${r.working || 0}/${desksOf(r)} bàn${r.working ? '' : ' · không có ai nên không thu tiền'}</b></div>
-      <button class="btn" id="cardEvict">🚪 Chấm dứt</button></div>`;
+      ${L?.hq ? '' : '<button class="btn" id="cardEvict">🚪 Chấm dứt</button>'}</div>`;
     else {
       const os = offers.filter(o => o.rooms.includes(r.id));
       lease = `<div class="lease"><div class="ttl">🏷️ <b>Phòng trống</b></div>` + os.map(o => offerHTML(o)).join('') + `<button class="btn buy" id="cardInvite">✉️ Mời công ty thuê</button><div id="invite"></div></div>`;
@@ -168,6 +168,18 @@ const FAKE_JOBS = ['Designer', 'Intern', 'Tester', 'Kế toán', 'Sales', 'PM', 
 const desksOf = r => r.spots.filter(s => s.kind === 'desk' && !s.dead).length;
 const priceFor = (r, c) => { const need = Math.max(1, c.want - desksHave(c)), share = Math.min(1, desksOf(r) / need); return Math.max(5, Math.round(Math.min(fairRent(r), (c.inc || 1) * 60 * .35 * share) / 5) * 5); };
 const fairRent = r => Math.round(Math.max(4, desksOf(r)) * 7 * [1, 1.5, 2.2][Math.max(0, r.level - 1)] * (1 + .12 * r.f));
+const OWNER_KEYS = new Set(['chillcorp', 'appcorp']);
+const isOwner = k => OWNER_KEYS.has(k);
+const HQ = ROOMS.find(r => r.type === 'hq');
+function ownerTick() {
+  if (!HQ) return;
+  const me = [...COS.keys()].find(isOwner);
+  for (const id in G.leases) { const L = G.leases[id]; if (L && isOwner(L.co) && id !== HQ.id) { delete G.leases[id]; const r = ROOMS.find(q => q.id === id); if (r) drawSign(r); } }
+  for (const id in G.leases) if (!ROOMS.some(r => r.id === id)) delete G.leases[id];   // rooms merged into the HQ
+  const L = G.leases[HQ.id];
+  if (me && (!L || L.co !== me)) { G.leases[HQ.id] = { co: me, price: 0, start: dayNow(), end: 0, hq: true }; drawSign(HQ); assignDesks(); }
+  if (!me && L) { delete G.leases[HQ.id]; drawSign(HQ); }
+}
 const leasesOf = co => ROOMS.filter(r => G.leases[r.id]?.co === co);
 const vacantOffices = () => ROOMS.filter(r => r.type === 'office' && r.level > 0 && r.f < bstate.floorsOpen && !G.leases[r.id]);
 // schedule: shift times differ a little per person; meetings differ per company and per day
@@ -192,12 +204,13 @@ function drawSign(r) {
   if (!L) { if (sp) { scene.remove(sp); sp.material.map.dispose(); signs.delete(r.id); } return; }
   const c = COS.get(L.co), name = c?.name || L.co, col = coColor(L.co);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 150; const x = cv.getContext('2d');
-  x.fillStyle = '#ffffffee'; x.beginPath(); x.roundRect(4, 4, 504, 142, 30); x.fill(); x.lineWidth = 8; x.strokeStyle = col; x.stroke();
+  const HQS = !!L.hq;
+  x.fillStyle = HQS ? '#1f2a44f2' : '#ffffffee'; x.beginPath(); x.roundRect(4, 4, 504, 142, 30); x.fill(); x.lineWidth = 8; x.strokeStyle = HQS ? '#d4a24c' : col; x.stroke();
   x.beginPath(); x.arc(75, 75, 52, 0, 7); x.fillStyle = col; x.fill(); x.beginPath(); x.arc(75, 75, 45, 0, 7); x.fillStyle = '#fff'; x.fill();
   const lo = logoOf(L.co);
   if (lo.ok) x.drawImage(lo.img, 43, 43, 64, 64); else { x.fillStyle = col; x.font = 'bold 56px Segoe UI'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name[0].toUpperCase(), 75, 79); }
-  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#1d2433'; x.font = 'bold 46px Segoe UI'; x.fillText(name.length > 15 ? name.slice(0, 14) + '…' : name, 145, 70);
-  x.fillStyle = '#16a34a'; x.font = 'bold 32px Segoe UI'; x.fillText(`$${fmt(L.price)}/phút · ${r.name.split(' ').pop()}`, 145, 118);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = HQS ? '#ffd77a' : '#1d2433'; x.font = 'bold 46px Segoe UI'; x.fillText(name.length > 15 ? name.slice(0, 14) + '…' : name, 145, 70);
+  x.fillStyle = HQS ? '#f3e3b5' : '#16a34a'; x.font = 'bold 32px Segoe UI'; x.fillText(HQS ? '👑 Chủ tòa nhà' : `$${fmt(L.price)}/phút · ${r.name.split(' ').pop()}`, 145, 118);
   if (G.crown === L.co) { x.font = '44px Segoe UI Emoji'; x.textAlign = 'center'; x.fillText('👑', 75, 30); x.textAlign = 'left'; }
   const base = cv, cv2 = document.createElement('canvas'); cv2.width = 512; cv2.height = 150; cv2.getContext('2d').drawImage(base, 0, 0);
   const tex = new THREE.CanvasTexture(cv2); tex.colorSpace = THREE.SRGBColorSpace;
@@ -228,6 +241,7 @@ function signTick(now) {
 let signsNamed = false;
 function startLease(r, co, price, months = 6) { G.leases[r.id] = { co, price, start: dayNow(), end: dayNow() + months }; drawSign(r); assignDesks(); }
 function endLease(r, msg) {
+  if (G.leases[r.id]?.hq) return;
   const L = G.leases[r.id]; if (!L) return; delete G.leases[r.id]; drawSign(r);
   for (const e of emps.values()) if (e.desk?.room === r) e.releaseDesk();
   if (msg) toastS(msg); saveGame();
@@ -325,7 +339,9 @@ function companyTick(now) {
   if (false && vacantOffices().length > offers.length && G.fakes.length < 6 && Math.random() < .08) {
     const name = FAKE_CO.find(n => !G.fakes.some(f => f.name === n)); if (name) G.fakes.push({ key: 'fake:' + hash(name + Date.now()), name, n: Math.round(rnd(3, 9)), base: rnd(1.5, 4) });
   }
+  ownerTick();
   for (const c of COS.values()) {
+    if (isOwner(c.key)) continue;
     const ls = leasesOf(c.key), cap = ls.reduce((a, r) => a + desksOf(r), 0);
     if (now > (c.nextOffer || 0) && c.want > cap && !offers.some(o => o.co === c.key)) makeOffer(c, now);
     if (ls.length > 1 && c.want < cap - Math.min(...ls.map(desksOf))) { const r = ls.sort((a, b) => desksOf(a) - desksOf(b))[0]; endLease(r, `📦 <b>${c.name}</b> thu hẹp, trả lại ${r.name}`); }
@@ -338,7 +354,7 @@ function companyTick(now) {
 }
 setInterval(() => companyTick(performance.now()), 3000);
 G.sat ||= {};
-for (const r of ROOMS) { const L = G.leases[r.id]; if (L && !L.end) { L.start = dayNow(); L.end = dayNow() + 6; } }
+for (const r of ROOMS) { const L = G.leases[r.id]; if (L && !L.end && !L.hq) { L.start = dayNow(); L.end = dayNow() + 6; } }
 function dayNow() { return CLOCK.day + CLOCK.h / 24; }   // 1 game day = 1 "month" of contract
 function stars(c) { return Math.max(1, Math.min(10, Math.round(1 + Math.log2(1 + Math.max(0, c.budget || 0) / 400) + (c.want || 1) / 5))); }
 function starsHTML(n = 1) { return `<i style="color:#ffd166;font-style:normal">${'★'.repeat(n)}</i><i style="opacity:.25;font-style:normal">${'★'.repeat(10 - n)}</i>`; }
@@ -1332,7 +1348,7 @@ setInterval(() => {
     // only the game itself: CPU = main-thread time the game spends per second, GPU = measured GPU time of its frames,
     // RAM = the desktop app's own processes (exact) or, in a browser, the game's JS heap + GPU buffers (estimate)
     const T = lastData?.totals || {}, cores = lastData?.cores || navigator.hardwareConcurrency || 4;
-    const me = APP && lastData?.companies?.find(c => c.key === 'appcorp');
+    const me = APP && lastData?.companies?.find(c => isOwner(c.key));
     const cpu = APP && me ? me.load : busy / cores, gpu = GQ.pct;
     const texMB = (I.memory.textures * 2 + I.memory.geometries * .15) , jsMB = performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : 0;
     const ramMB = APP && me ? me.memMB : jsMB + texMB;

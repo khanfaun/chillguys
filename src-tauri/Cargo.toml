@@ -1,11 +1,11 @@
 [package]
-name = "appcorp"
+name = "chillcorp"
 version = "0.1.0"
-description = "AppCorp Tower: your running apps become companies in a 3D office tower"
+description = "Chill Corp: your running apps become companies in a 3D office tower"
 edition = "2021"
 
 [lib]
-name = "appcorp_lib"
+name = "chillcorp_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
