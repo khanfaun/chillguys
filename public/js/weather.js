@@ -73,12 +73,12 @@ const cur = { cloud: 0, fog: 0, rate: 0, wind: 0, dust: 0, heat: 0, cover: 0, cl
 export const look = cur;
 
 // --- particles
-const N = 9000, AREA = 75, TOP = 60;
+const N = 3500, AREA = 75, TOP = 60;
 const rainG = new THREE.BufferGeometry(), rainP = new Float32Array(N * 6); rainG.setAttribute('position', new THREE.BufferAttribute(rainP, 3));
-const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: '#dbe9f7', transparent: true, opacity: .7, depthWrite: false })); rain.frustumCulled = false;
+const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: '#dbe9f7', transparent: true, opacity: .38, depthWrite: false })); rain.frustumCulled = false;
 const ptG = new THREE.BufferGeometry(), ptP = new Float32Array(N * 3); ptG.setAttribute('position', new THREE.BufferAttribute(ptP, 3));
 const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#ffffffaa'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-const pts = new THREE.Points(ptG, new THREE.PointsMaterial({ size: .35, map: dot, transparent: true, depthWrite: false, color: '#ffffff' })); pts.frustumCulled = false;
+const pts = new THREE.Points(ptG, new THREE.PointsMaterial({ size: .17, map: dot, transparent: true, depthWrite: false, color: '#ffffff' })); pts.frustumCulled = false;
 scene.add(rain, pts);
 const vel = new Float32Array(N), sway = new Float32Array(N);
 for (let i = 0; i < N; i++) { const x = rnd(-AREA, AREA), y = rnd(0, TOP), z = rnd(-AREA, AREA); rainP.set([x, y, z, x, y - 1, z], i * 6); ptP.set([x, y, z], i * 3); vel[i] = rnd(.8, 1.2); sway[i] = rnd(0, 6.28); }
@@ -119,11 +119,11 @@ export function weatherTick(dt, hourNow) {
   cur.cover += ((T.cover || 0) - cur.cover) * dt * (T.cover ? .02 : .01);   // snow piles up slowly, melts slowly
   cover.material.opacity = cur.cover * .85; cover.visible = cur.cover > .01;
   // particles
-  const c = controls.target, kind = T.p, n = Math.floor(N * cur.rate);
+  const c = controls.target, kind = S.wxFx === false ? null : T.p, n = Math.floor(N * cur.rate);   // wxFx off (auto graphics): weather stays, no falling particles
   rain.visible = (kind === 'rain' || kind === 'sleet') && n > 10; pts.visible = (kind === 'snow' || kind === 'hail' || kind === 'sleet' || kind === 'dust') && n > 10;
   const wind = cur.wind;
   if (rain.visible) {
-    const sp = 38, len = kind === 'sleet' ? 1 : 2.2, cnt = kind === 'sleet' ? n >> 1 : n;
+    const sp = 38, len = kind === 'sleet' ? .7 : 1.3, cnt = kind === 'sleet' ? n >> 1 : n;
     for (let i = 0; i < cnt; i++) {
       const o = i * 6; let y = rainP[o + 1] - sp * vel[i] * dt, x = rainP[o] + wind * dt;
       if (y < 0) { y = TOP; x = c.x + rnd(-AREA, AREA); rainP[o + 2] = c.z + rnd(-AREA, AREA); }

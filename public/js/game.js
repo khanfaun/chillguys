@@ -1,5 +1,12 @@
 // Game: economy (rent), power grid, build/upgrade shop, staff panel, data sync, main loop.
 import { demoSnapshot } from './demo.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js';
+import { tauriSnapshot } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
 import { Employee, Staff, Pet, people, pickables, ROLES, coColor } from './people.js';
@@ -12,13 +19,13 @@ const RENT = 0.35, OFFICE_MULT = [1, 1.8, 3];
 // ---------------- save ----------------
 const DEFG = { money: 1000, revenue: 0, floors: 1, levels: {}, t: Date.now(), rate: 0, intro: false, cos: {}, leases: {}, fakes: [], v: 2 };
 let G; try { G = { ...DEFG, ...JSON.parse(localStorage.appcorpGame || '{}') }; } catch { G = { ...DEFG }; }
-let DEMO = false;
-{ let disk = null; try { const r = await fetch('/api/save'); if ((r.headers.get('content-type') || '').includes('json')) disk = await r.json(); } catch {}
+let DEMO = false; const APP = !!window.__TAURI__;   // desktop app: data comes from Rust, saves stay in localStorage
+{ let disk = null; if (!APP) try { const r = await fetch('/api/save'); if ((r.headers.get('content-type') || '').includes('json')) disk = await r.json(); } catch {}
   if (disk && disk.v === 2 && (!G.t || disk.t > G.t)) G = { ...DEFG, ...disk };
   if (G.clock) { CLOCK.h = G.clock.h; CLOCK.day = G.clock.day; } }
 G.hist ||= {};
 if (G.v !== 2) { G.v = 2; G.cos = {}; G.leases = {}; G.fakes = []; }
-const saveGame = () => { if (typeof resetting !== 'undefined' && resetting) return; G.t = Date.now(); G.clock = { h: CLOCK.h, day: CLOCK.day }; G.levels = Object.fromEntries(ROOMS.map(r => [r.id + ':' + r.type, r.level])); const j = JSON.stringify(G); localStorage.appcorpGame = j; if (!DEMO) fetch('/api/save', { method: 'POST', body: j, keepalive: true }).catch(() => {}); };
+const saveGame = () => { if (typeof resetting !== 'undefined' && resetting) return; G.t = Date.now(); G.clock = { h: CLOCK.h, day: CLOCK.day }; G.levels = Object.fromEntries(ROOMS.map(r => [r.id + ':' + r.type, r.level])); const j = JSON.stringify(G); localStorage.appcorpGame = j; if (!DEMO && !APP) fetch('/api/save', { method: 'POST', body: j, keepalive: true }).catch(() => {}); };
 
 // ---------------- build world ----------------
 buildBuilding();
@@ -313,7 +320,7 @@ function makeOffer(c, now) {
   if (c.budget < price) { c.nextOffer = now + 30000; return; }
   const o = { id: ++offerN, co: c.key, rooms: rooms.map(r => r.id), floor, price, months: pick([3, 6, 6, 12]), until: now + 120000 };
   offers.push(o); c.nextOffer = now + rnd(30000, 50000);
-  toastS(`📨 <b>${c.name}</b> muốn thuê ${floor != null ? `cả tầng ${floor + 1}` : rooms[0].name} · $${fmt(price)}/ph`); renderOffers();
+  toastS(`📨 <b>${c.name}</b> gửi đề nghị muốn thuê ${floor != null ? `cả tầng ${floor + 1}` : rooms[0].name}.`); renderOffers();
 }
 function companyTick(now) {
   offers = offers.filter(o => o.until > now && COS.has(o.co));
@@ -388,7 +395,7 @@ function inviteUI(r) {
 }
 function inviteSend(r, co, price, months) {
   const c = COS.get(co); if (!c || !(price > 0)) return;
-  toastS(`✉️ Đã gửi thư mời <b>${c.name}</b> thuê ${r.name} · $${fmt(price)}/ph · ${months} tháng`); showCard(null);
+  toastS(`✉️ Bạn đã gửi thư mời <b>${c.name}</b> về thuê ${r.name}.`); showCard(null);
   setTimeout(() => {
     if (G.leases[r.id]) return toastS(`${r.name} đã có người thuê`);
     const need = c.want - desksHave(c), afford = (c.inc || 0) * 60 * .5 + Math.max(0, c.budget) / 30 - leasesOf(co).reduce((a, q) => a + G.leases[q.id].price, 0);
@@ -410,7 +417,7 @@ alertsEl.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return
   const stats = document.createElement('div'); stats.id = 'statsP';
   for (const id of ['rev', 'cpu', 'ram', 'gpu', 'net']) { const pill = $(id).closest('.pill'); if (pill) stats.append(pill); }
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '📊'; b.title = 'Số liệu máy thật'; $('setBtn').before(b); document.body.append(stats);
-  b.onclick = () => stats.classList.toggle('on');
+  b.onclick = () => { const on = stats.classList.toggle('on'), sf = $('staff'); if (on) $('perfP')?.classList.remove('on'); if (on) { stats._hid = sf.style.display !== 'none'; sf.style.display = 'none'; } else if (stats._hid) sf.style.display = ''; };
   $('pwPill').title = 'Hạn mức điện: mỗi công ty chỉ được dùng tối đa X% RAM máy thật. App nào vượt → phòng của công ty đó bị cúp điện. Nâng cấp Phòng năng lượng để tăng hạn mức.';
   const st = document.createElement('style');
   st.textContent = `#statsP{position:fixed;top:50px;right:10px;display:none;flex-direction:column;gap:6px;z-index:9}#statsP.on{display:flex}
@@ -423,8 +430,8 @@ alertsEl.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return
 }
 
 const offerWrap = document.createElement('div'); offerWrap.style.cssText = 'position:relative;display:flex'; $('dock').append(offerWrap);
-const offerBtn = document.createElement('button'); offerBtn.className = 'btn'; offerBtn.innerHTML = '<b>📨</b><span>Đề nghị</span><i id="offN" class="badge"></i>'; offerWrap.append(offerBtn);
-const offerAll = document.createElement('div'); offerAll.className = 'offAll'; offerAll.innerHTML = '<button title="Duyệt tất cả" data-all="1">✔</button><button title="Từ chối tất cả" data-all="0">✖</button>'; offerWrap.append(offerAll);
+const offerBtn = document.createElement('button'); offerBtn.className = 'btn'; offerBtn.innerHTML = '<b>📨</b><span>Đề nghị</span><i id="offN" class="badge"></i>'; const offerIn = document.createElement('div'); offerIn.style.cssText = 'position:relative;display:flex'; offerIn.append(offerBtn); offerWrap.append(offerIn);
+const offerAll = document.createElement('div'); offerAll.className = 'offAll'; offerAll.innerHTML = '<button title="Duyệt tất cả" data-all="1">✔</button><button title="Từ chối tất cả" data-all="0">✖</button>'; offerIn.append(offerAll);
 offerAll.onclick = e => { const b = e.target.closest('[data-all]'); if (!b) return; const yes = b.dataset.all === '1', n = offers.length; for (const o of [...offers]) answerOffer(o.id, yes); toastS(yes ? `✅ Đã duyệt ${n} đề nghị` : `✖ Đã từ chối ${n} đề nghị`); };
 const toastL = document.createElement('div'); toastL.id = 'toastsL'; document.body.append(toastL);
 let toastS = function (msg) { const d = document.createElement('div'); d.className = 'toastS'; d.innerHTML = msg; toastL.append(d); while (toastL.children.length > 5) toastL.firstChild.remove(); setTimeout(() => d.remove(), 5000); }
@@ -451,7 +458,9 @@ async function fetchProcs() {
   if (document.hidden) return;   // tab in background: don't poll
   try {
     let d = null;
-    if (!DEMO) try { const r = await fetch('/api/procs'); if (r.ok && (r.headers.get('content-type') || '').includes('json')) d = await r.json(); } catch {}
+    if (APP) try { d = await tauriSnapshot(); } catch (e) { console.error(e); }
+    else if (!DEMO) try { const r = await fetch('/api/procs'); if (r.ok && (r.headers.get('content-type') || '').includes('json')) d = await r.json(); } catch {}
+    if (!d && APP) { $('err').style.display = 'block'; return; }
     if (!d) { if (!DEMO) { DEMO = true; const b = document.createElement('div'); b.className = 'pill'; b.id = 'demoTag'; b.title = 'Không có server máy thật: đang dùng dữ liệu mô phỏng. Chạy node server.js trên máy để chơi với app thật.'; b.textContent = '🧪 Demo'; b.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:30;font-size:12px'; document.body.appendChild(b); } d = demoSnapshot(); }
     lastData = d; CORES = d.cores; $('err').style.display = 'none'; applyData(d);
   } catch (e) { console.error(e); $('err').style.display = 'block'; }
@@ -494,7 +503,7 @@ function applyData(d) {
   // small jobs: processes that belong to no app
   const ROLE_OF = { security: 'guard', system: 'janitor', dev: 'tech', background: 'vendor', app: 'janitor' }, LIM = { guard: 3, janitor: 5, tech: 3, vendor: CARTS.length };
   const cnt = { guard: 0, janitor: 0, tech: 0, vendor: 0 }, want = new Map();
-  const others = all.filter(p => !p.co && S.cats[p.cat]).sort((a, b) => b.memMB + b.load * 50 - (a.memMB + a.load * 50));
+  const others = all.filter(p => !p.co && S.cats[p.cat] && p.memMB >= (S.minMem ?? 0)).sort((a, b) => b.memMB + b.load * 50 - (a.memMB + a.load * 50));
   for (const p of others) { const r = ROLE_OF[p.cat]; if (cnt[r] < LIM[r]) { cnt[r]++; want.set(p.id, [r, p]); } else reasons.set(p.id, '· không còn việc vặt'); }
   for (const [id, s] of crew) if (!want.has(id)) s.leaving = true;
   const usedCarts = new Set([...crew.values()].filter(s => s.cart && !s.gone).map(s => s.cart));
@@ -766,22 +775,71 @@ let dn = dayNight(1, lightsOff()), dnT = 0, hudT = 0, signT = 0;
 const clock = new THREE.Clock();
 // ---- performance: frame cap (lower when you're away / in screensaver), adaptive resolution
 const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 2048 }, high: { fps: 0, pr: 2, sh: 4096 } };
+// ---- tilt-shift (miniature look): sharp band across the middle, blur above and below
+renderer.info.autoReset = false;
+let composer = null, tiltH, tiltV;
+function tiltRender() {
+  const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
+  if (!composer) {
+    composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
+    tiltH = new ShaderPass(HorizontalTiltShiftShader); tiltV = new ShaderPass(VerticalTiltShiftShader);
+    composer.addPass(tiltH); composer.addPass(tiltV); composer.addPass(new OutputPass());
+  }
+  if (composer._w !== w * pr || composer._h !== h) { composer._w = w * pr; composer._h = h; composer.setPixelRatio(pr); composer.setSize(w, h);
+    tiltH.uniforms.h.value = 2.8 / (w * pr); tiltV.uniforms.v.value = 2.8 / (h * pr); tiltH.uniforms.r.value = tiltV.uniforms.r.value = .5; }
+  composer.render();
+}
+// GPU time of the game's own frames (WebGL timer query), turned into "% of GPU" = GPU-ms per second / 10
+const GQ = (() => {
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), q = { pct: null, k: 0, ms: 0, n: 0, t0: performance.now(), pend: [] };
+  q.begin = () => { if (!ext || q.k++ % 10 || q.pend.length > 4) return null; const o = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, o); return o; };
+  q.end = o => { if (!o) return; gl.endQuery(ext.TIME_ELAPSED_EXT); q.pend.push(o);
+    while (q.pend.length && gl.getQueryParameter(q.pend[0], gl.QUERY_RESULT_AVAILABLE)) { const a = q.pend.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { q.ms += gl.getQueryParameter(a, gl.QUERY_RESULT) / 1e6; q.n++; } gl.deleteQuery(a); }
+    const now = performance.now(); if (now - q.t0 > 1000 && q.n) { q.pct = Math.min(100, q.ms / q.n * (PF.fpsNow || 60) / 10); q.ms = q.n = 0; q.t0 = now; } };
+  return q;
+})();
+const PF = { n: 0, t: 0, cpu: 0, gpuSub: 0, hist: [] };
 let lastFrame = 0, lastInput = performance.now(), fpsAcc = 0, fpsN = 0, prNow = 0;
 addEventListener('pointermove', () => lastInput = performance.now(), { passive: true }); addEventListener('wheel', () => lastInput = performance.now(), { passive: true }); addEventListener('keydown', () => lastInput = performance.now());
+// auto graphics: when the PC can't keep up, step down one notch at a time; step back up when it's comfortable for a while
+const AUTO_STEPS = [
+  ['Tắt hiệu ứng tilt-shift', () => S.tilt = false, () => S.tilt = true],
+  ['Đồ hoạ: Cân bằng', () => { S.perf = 'balanced'; applyPerf(); }, () => { S.perf = 'high'; applyPerf(); }],
+  ['Tắt hiệu ứng thời tiết', () => S.wxFx = false, () => S.wxFx = true],
+  ['Ẩn tiến trình Hệ thống, Nền', () => { S._catsWas = { system: S.cats.system, background: S.cats.background }; S.cats.system = S.cats.background = false; }, () => { if (S._catsWas) Object.assign(S.cats, S._catsWas); }],
+  ['Đồ hoạ: Tiết kiệm, tắt đổ bóng', () => { S.perf = 'eco'; S.shadows = false; applyPerf(); }, () => { S.perf = 'balanced'; S.shadows = true; applyPerf(); }],
+  ['Giảm số nhân viên tối đa', () => { S._maxWas = S.maxN; S.maxN = Math.max(20, Math.round(S.maxN * .7)); }, () => { if (S._maxWas) S.maxN = S._maxWas; }],
+];
+let slowN = 0, fastN = 0;
+function autoPerfTick(fps, cap) {
+  if (!S.autoPerf || document.hidden || zen) return;
+  if (fps < cap * .55) { fastN = 0; if (++slowN >= 3 && (S.autoLvl || 0) < AUTO_STEPS.length) { slowN = 0; const st = AUTO_STEPS[S.autoLvl = S.autoLvl || 0]; S.autoLvl++; st[1](); syncPerfUI(); log(`⚙️ Máy đang hơi nặng nên game tự giảm bớt: ${st[0].toLowerCase()}.`); } }
+  else if (fps > cap * .9) { slowN = 0; if (++fastN >= 40 && S.autoLvl > 0) { fastN = 0; const st = AUTO_STEPS[--S.autoLvl]; st[2](); syncPerfUI(); } }
+  else slowN = Math.max(0, slowN - 1);
+}
+function syncPerfUI() {
+  saveSettings(); $('perf').value = S.perf; $('tilt').checked = !!S.tilt; $('shadows').checked = !!S.shadows; if ($('maxN')) { $('maxN').value = S.maxN; $('maxN').dispatchEvent(new Event('input')); }
+  document.querySelectorAll('#cats [data-c]').forEach(c => c.checked = !!S.cats[c.dataset.c]); lastData && applyData(lastData);
+  $('autoPerfV').textContent = S.autoLvl ? `(đã hạ ${S.autoLvl} bậc)` : '';
+}
 function applyPerf() {
   const P = PERF[S.perf || 'balanced']; prNow = Math.min(devicePixelRatio, P.pr); renderer.setPixelRatio(prNow);
   if (sun.shadow.mapSize.x !== P.sh) { sun.shadow.mapSize.set(P.sh, P.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
   renderer.shadowMap.enabled = S.shadows && S.perf !== 'eco'; scene.traverse(o => o.material && (o.material.needsUpdate = true));
   renderer.shadowMap.type = S.perf === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
 }
+if (!S.perf) S.perf = 'high'; if (S.autoPerf == null) S.autoPerf = true; if (S.wxFx == null) S.wxFx = true;
 applyPerf();
-$('perf').value = S.perf || 'balanced'; $('perf').onchange = e => { S.perf = e.target.value; saveSettings(); applyPerf(); };
+if (S.tilt == null) S.tilt = true; $('tilt').checked = !!S.tilt; $('tilt').onchange = e => { S.tilt = e.target.checked; saveSettings(); };
+$('autoPerf').checked = !!S.autoPerf; $('autoPerf').onchange = e => { S.autoPerf = e.target.checked; saveSettings(); };
+$('perf').value = S.perf || 'balanced'; $('perf').onchange = e => { S.perf = e.target.value; S.autoLvl = 0; S.wxFx = true; saveSettings(); applyPerf(); };
 renderer.setAnimationLoop(() => {
   const nowF = performance.now(), P = PERF[S.perf || 'balanced'];
   let cap = P.fps; if (zen) cap = Math.min(cap || 60, 30); else if (nowF - lastInput > 60000) cap = Math.min(cap || 60, 24);   // nobody touching → fewer frames, cooler PC
   if (cap && nowF - lastFrame < 1000 / cap - 2) return;
-  const fd = nowF - lastFrame; lastFrame = nowF;
+  const fd = nowF - lastFrame; lastFrame = nowF; PF.n++; if (fd < 1000) PF.t += fd;
   if (fd < 200) { fpsAcc += fd; if (++fpsN >= 90) { const fps = 1000 * fpsN / fpsAcc; fpsAcc = fpsN = 0;   // adaptive resolution: drop pixels when struggling
+    autoPerfTick(fps, cap || 60);
     if (fps < (cap || 60) * .6 && prNow > .75) { prNow = Math.max(.75, prNow - .25); renderer.setPixelRatio(prNow); } else if (fps > (cap || 60) * .92 && prNow < Math.min(devicePixelRatio, P.pr)) { prNow = Math.min(Math.min(devicePixelRatio, P.pr), prNow + .25); renderer.setPixelRatio(prNow); } } }
   const dt = Math.min(clock.getDelta(), .2), now = performance.now(), t = clock.elapsedTime;
   const T = lastData?.totals || {};
@@ -816,7 +874,7 @@ renderer.setAnimationLoop(() => {
   // perf: the sun's shadow map only needs refreshing a few times a second (most geometry is static)
   renderer.shadowMap.autoUpdate = false; shT += dt; if (shT > .15 || camFly || fly) { shT = 0; renderer.shadowMap.needsUpdate = true; }
   spotTick();
-  controls.update(); renderer.render(scene, cam);
+  controls.update(); const r0 = performance.now(); renderer.info.reset(); const gq = GQ.begin(); if (S.tilt) tiltRender(); else renderer.render(scene, cam); GQ.end(gq); PF.cpu += performance.now() - nowF; PF.gpuSub += performance.now() - r0;
 });
 // ===================== real-machine events (A) =====================
 const NETAPPS = /edge|chrome|firefox|brave|opera|discord|zalo|telegram|slack|teams|zoom|messenger|steam|spotify|chatgpt|claude|onedrive|dropbox/i;
@@ -899,7 +957,7 @@ function setZen(on) {
   if (on) { setView(NF - 1); fly = { t: 0, tgt: controls.target.clone(), dist: 95 }; toastS('🌙 Chế độ màn hình chờ · nhấn Esc hoặc Z để thoát'); }
 }
 { const st = document.createElement('style'); st.textContent = 'body.zen #top,body.zen #floors,body.zen #staff,body.zen #dock,body.zen #card,body.zen #alerts,body.zen #alerts2,body.zen #toasts,body.zen #toastsL,body.zen #offerWrap,body.zen .camBar,body.zen #cams,body.zen #camBar,body.zen #fps,body.zen #tip{display:none!important}'; document.head.append(st);
-  const b = document.createElement('button'); b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; $('setBtn').before(b); b.onclick = () => setZen(true);
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; b.onclick = () => setZen(true);
   addEventListener('keydown', e => { if (e.target.closest?.('input,textarea')) return; if (e.key === 'z' || e.key === 'Z') setZen(!zen); else if (e.key === 'Escape' && zen) setZen(false); });
   addEventListener('pointerdown', () => { if (zen) controls.autoRotate = false; });
   if (new URLSearchParams(location.search).has('zen')) setTimeout(() => setZen(true), 1500); }
@@ -910,7 +968,7 @@ const lastUnread = new Map();
 const spot = new THREE.SpotLight('#fff3c4', 0, 9, .45, .5, 1); spot.castShadow = false; scene.add(spot, spot.target);
 const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }));
 cone.visible = false; scene.add(cone);
-const machP = document.createElement('div'); machP.className = 'pill'; machP.style.cssText = 'flex-direction:column;align-items:flex-start;gap:2px;font-size:12px;min-width:190px';
+const machP = document.createElement('div'); machP.id = 'machP';
 $('statsP').append(machP);
 G.day ||= { d: CLOCK.day, hung: 0, fire: 0, cut: 0, rent: 0, coRent: {}, interview: 0, msgs: 0 };
 G.missions ||= {};
@@ -924,7 +982,7 @@ setInterval(() => {
   if (away !== bossAway) { bossAway = away; toastS(away ? '🕶️ <b>Sếp vắng nhà</b> (bạn không đụng máy 10 phút): nhân viên bắt đầu lười…' : '👀 Sếp về rồi! Ai nấy vào chỗ'); if (!away) for (const e of emps.values()) if (e.mode === 'idle' && Math.random() < .5) e.say('😳', 'Sếp về!', 2); }
   // app in the foreground = employee of the month spotlight
   const fg = [...COS.values()].find(c => c.fg)?.key || null;
-  if (fg !== fgCo) { fgCo = fg; if (fg) toastS(`🎤 Bạn đang dùng <b>${COS.get(fg)?.name || fg}</b>: nhân viên của họ được đèn sân khấu`); }
+  if (fg !== fgCo) { fgCo = fg; if (fg) toastS(`🎤 Bạn vừa chuyển sang <b>${COS.get(fg)?.name || fg}</b>, nhân viên bên đó được đứng dưới ánh đèn sân khấu.`); }
   // unread counters in window titles "(3)" → message courier
   for (const c of COS.values()) {
     const m = /\((\d+)\)/.exec(c.title || ''), n = m ? +m[1] : 0, was = lastUnread.get(c.key) ?? n;
@@ -944,8 +1002,11 @@ setInterval(() => {
   if (CLOCK.day !== D.d) dayEnd();
   missionTick();
   // machine panel
-  const dr = (T.drives || []).map(d => { const u = 1 - d.free / d.size; return `<span>💽 ${d.id} <b style="color:${u > .9 ? '#f87171' : u > .8 ? '#fbbf24' : '#86efac'}">${(u * 100).toFixed(0)}%</b> <small>còn ${(d.free / 2 ** 30).toFixed(0)} GB</small></span>`; }).join('');
-  const mh = `${dr}<span>🌡️ GPU ${T.gpu?.temp || '–'}°C${T.cpuTemp ? ` · CPU ${T.cpuTemp}°C` : ''}</span><span>${T.online === false ? '📵 mất mạng' : '📶 có mạng'}</span>${T.bat ? `<span>${T.bat.ac ? '🔌' : '🔋'} ${T.bat.pct}%</span>` : ''}<span>🖱️ ${away ? 'vắng ' : 'rảnh '}${Math.floor((T.idle || 0) / 60)} ph</span>${fg ? `<span>🎤 ${COS.get(fg)?.name || fg}</span>` : ''}`;
+  const row = (i, l, v, x = '') => `<div class="mr"><i>${i}</i><span>${l}</span><b>${v}</b>${x}</div>`;
+  const dr = (T.drives || []).map(d => { const u = 1 - d.free / d.size, c = u > .9 ? '#f87171' : u > .8 ? '#fbbf24' : '#4ade80';
+    return row('💽', 'Ổ ' + d.id, `${(d.free / 2 ** 30).toFixed(0)} GB trống`, `<div class="mbar"><div style="width:${(u * 100).toFixed(0)}%;background:${c}"></div></div>`); }).join('');
+  const mh = dr + row('🌡️', 'Nhiệt độ GPU', `${T.gpu?.temp || '–'}°C`) + (T.cpuTemp ? row('🔥', 'Nhiệt độ CPU', T.cpuTemp + '°C') : '') + row(T.online === false ? '📵' : '📶', 'Mạng', T.online === false ? 'Mất mạng' : 'Đang kết nối')
+    + (T.bat ? row(T.bat.ac ? '🔌' : '🔋', 'Pin', T.bat.pct + '%') : '') + row('🖱️', away ? 'Vắng mặt' : 'Không thao tác', Math.floor((T.idle || 0) / 60) + ' phút') + (fg ? row('🎯', 'Đang dùng', COS.get(fg)?.name || fg) : '');
   if (machP.dataset.h !== mh) { machP.innerHTML = mh; machP.dataset.h = mh; }
 }, 1000);
 function spotTick() {
@@ -1001,8 +1062,7 @@ function dayEnd() {
     ${row('💵', 'Tiền thuê thu được', '$' + fmt(D.rent))}${row('👑', 'Công ty dẫn đầu', top ? `${COS.get(top[0])?.name || top[0]} ($${fmt(top[1])})` : '–')}${low ? row('📉', 'Công ty đội sổ', `${COS.get(low[0])?.name || low[0]} ($${fmt(low[1])})`) : ''}
     ${row('🌟', 'Nhân viên chăm nhất', emp ? `${emp.p.name}` : '–')}${row('😊', 'Stress trung bình', st.toFixed(0) + '/100')}${row('🔥', 'Số vụ cháy', D.fire)}${row('⚡', 'Số lần cúp điện', D.cut)}${row('🚑', 'Nhân viên ngất (app treo)', D.hung)}${row('📝', 'Phỏng vấn', D.interview)}${row('📩', 'Tin nhắn mới', D.msgs)}
     <div style="text-align:right;margin-top:10px"><button class="btn" data-x="1">Sang ngày mới</button></div></div>`;
-  if (!zen) { m.style.display = 'grid'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 3000); }
-  log(`📰 Hết ngày ${D.d}: thu $${fmt(D.rent)}${top ? `, dẫn đầu ${COS.get(top[0])?.name || top[0]}` : ''}`);
+  log(`📰 Một ngày làm việc đã kết thúc${top ? `. <b>${COS.get(top[0])?.name || top[0]}</b> là công ty nổi bật nhất hôm nay` : ''}.`);
   G.day = { d: CLOCK.day, hung: 0, fire: 0, cut: 0, rent: 0, coRent: {}, interview: 0, msgs: 0 }; saveGame();
 }
 
@@ -1029,7 +1089,7 @@ const WMOOD = {
 const wxPill = document.createElement('button'); wxPill.className = 'pill'; wxPill.id = 'wxPill'; wxPill.style.cssText = 'cursor:pointer;color:inherit;font:inherit'; wxPill.title = 'Thời tiết';
 $('clock').closest('.pill').after(wxPill);
 function renderWx() { const T = WTYPES[WX.type]; wxPill.innerHTML = `${T.i} <span>${WX.temp != null ? WX.temp + '°C' : T.n}</span>`; }
-wxOn.push(w => { renderWx(); const T = WTYPES[w.type]; toastS(`${T.i} Thời tiết: <b>${T.n}</b>${w.temp != null ? ` · ${w.temp}°C` : ''}${w.place ? ` · ${w.place}` : ''}`); if (T.p === 'rain' || T.p === 'hail' || T.p === 'sleet') for (const e of emps.values()) if (!e.hidden && Math.random() < .08) e.say(T.i, pick(['Mưa rồi!', 'Quên mang ô 😩', 'Trời mưa ngủ ngon ghê', 'Ướt hết rồi!']), 3); if (T.p === 'snow') for (const e of emps.values()) if (!e.hidden && Math.random() < .08) e.say('⛄', pick(['Tuyết rơi kìa!', 'Lạnh quá', 'Ra nặn người tuyết không?']), 3); });
+wxOn.push(w => { renderWx(); const T = WTYPES[w.type]; toastS(`${T.i} Thời tiết chuyển sang <b>${T.n.toLowerCase()}</b>${w.place ? ` ở ${w.place.split(',')[0]}` : ''}.`); if (T.p === 'rain' || T.p === 'hail' || T.p === 'sleet') for (const e of emps.values()) if (!e.hidden && Math.random() < .08) e.say(T.i, pick(['Mưa rồi!', 'Quên mang ô 😩', 'Trời mưa ngủ ngon ghê', 'Ướt hết rồi!']), 3); if (T.p === 'snow') for (const e of emps.values()) if (!e.hidden && Math.random() < .08) e.say('⛄', pick(['Tuyết rơi kìa!', 'Lạnh quá', 'Ra nặn người tuyết không?']), 3); });
 renderWx();
 function weatherUI() {
   let m = $('wxM'); if (!m) { m = document.createElement('div'); m.id = 'wxM'; m.className = 'modal'; document.body.append(m); }
@@ -1096,23 +1156,25 @@ function log(msg) {
 }
 // small toasts now go to the live log instead of popping up
 toastS = msg => log(msg);
-// ambient department news, every few seconds
+// ambient news, written like a little office diary (no raw numbers)
 setInterval(() => {
   if (document.hidden) return;
   const live = ROOMS.filter(r => G.leases[r.id] && r.working), r = live.length && pick(live), roll = Math.random();
-  if (r && roll < .45) {
-    const co = COS.get(G.leases[r.id].co), n = [...emps.values()].filter(e => e.p.co === co?.key && !e.hidden).length;
-    log(`${co?.name || '?'} · ${r.name.replace(/^\S+\s/, '')}: ${pick([`${n} người đang làm`, `CPU ${(co?.load || 0).toFixed(1)}%`, `RAM ${fmt(co?.memMB || 0)} MB`, r.buff ? 'đang tăng tốc ⚡' : 'làm việc đều đều', `hài lòng ${Math.round(G.sat[co?.key] ?? 60)}/100`])}`);
-  } else if (roll < .6) {
-    const e = pick([...emps.values()].filter(e => !e.hidden && e.act && e.act !== 'desk')); if (!e) return;
-    const A = { coffee: 'pha cà phê ☕', eat: 'đang ăn 🍜', movie: 'xem phim 🎬', console: 'chơi game 🎮', sing: 'hát karaoke 🎤', read: 'đọc sách 📚', sleep: 'chợp mắt 😴', run: 'chạy bộ 🏃', meeting: 'đang họp 📋', toilet: 'đi vệ sinh 🚻', chat: 'tán gẫu 💬', arcade: 'chơi arcade 🕹️', dance: 'nhảy 💃', lift: 'tập tạ 🏋️', yoga: 'tập yoga 🧘' };
-    if (A[e.act]) log(`${e.p.name}: ${A[e.act]}${(e.stress ?? 0) > 70 ? ' (đang stress 😫)' : ''}`);
+  if (r && roll < .4) {
+    const co = COS.get(G.leases[r.id].co), nm = `<b>${co?.name || 'Một công ty'}</b>`, sat = G.sat[co?.key] ?? 60, busy = (co?.load || 0) > 5;
+    log(pick(r.buff ? [`Phòng của ${nm} đang làm việc cực kỳ hăng say.`, `${nm} vào guồng rồi, cả phòng tăng tốc.`]
+      : busy ? [`${nm} đang bận tối mặt, ai cũng cắm mặt vào máy.`, `Bên ${nm} có vẻ đang chạy deadline gấp.`]
+      : sat < 40 ? [`${nm} có vẻ không vui với chỗ thuê hiện tại.`, `Nghe đồn ${nm} đang phàn nàn về văn phòng.`]
+      : [`${nm} làm việc đều đều, không khí khá dễ chịu.`, `Mọi thứ bên ${nm} vẫn suôn sẻ.`, `${nm} vừa xong một buổi họp ngắn.`]));
   } else if (roll < .7) {
-    const T = WTYPES[WX.type]; log(`${T.i} ${T.n}${WX.temp != null ? ` · ${WX.temp}°C` : ''} · tâm trạng ${(WMOOD[WX.type]?.m || 1) >= 1 ? 'tốt' : 'đi xuống'}`);
-  } else if (roll < .76) {
-    const T = lastData?.totals; if (T?.cpu != null) log(`🖥️ Máy: CPU ${T.cpu.toFixed(0)}% · RAM ${(T.memUsed / 2 ** 30).toFixed(1)} GB · GPU ${T.gpu?.temp || '–'}°C`);
+    const e = pick([...emps.values()].filter(e => !e.hidden && e.act && e.act !== 'desk')); if (!e) return;
+    const A = { coffee: 'đang pha một ly cà phê', eat: 'đang ăn trưa', movie: 'lẻn vào phòng chiếu xem phim', console: 'đang chơi game cho đỡ căng thẳng', sing: 'đang hát karaoke say sưa', read: 'ngồi đọc sách trong thư viện', sleep: 'tranh thủ chợp mắt một lát', run: 'đang chạy bộ', meeting: 'đang họp', toilet: 'vừa đi vệ sinh', chat: 'đang tán gẫu với đồng nghiệp', arcade: 'mải chơi máy arcade', dance: 'đang nhảy nhót', lift: 'đang tập tạ', yoga: 'đang tập yoga cho thư giãn' };
+    if (A[e.act]) log(`<b>${e.p.name}</b> ${A[e.act]}${(e.stress ?? 0) > 70 ? ', trông có vẻ mệt mỏi' : ''}.`);
+  } else if (roll < .8) {
+    const T = WTYPES[WX.type], good = (WMOOD[WX.type]?.m || 1) >= 1;
+    log(`${T.i} Trời ${T.n.toLowerCase()}, ${good ? 'mọi người làm việc vui vẻ' : 'ai cũng hơi uể oải'}.`);
   }
-}, 6000);
+}, 9000);
 
 // ===================== auto-approve offers =====================
 {
@@ -1120,12 +1182,12 @@ setInterval(() => {
   sw.style.cssText = 'margin-left:6px;pointer-events:auto;background:rgba(16,19,27,.72);padding:4px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.09);color:#eef1f7';
   offerWrap.append(sw); const cb = sw.querySelector('input'); cb.checked = !!S.autoOk;
   cb.onchange = () => { S.autoOk = cb.checked; saveSettings(); log(cb.checked ? '🤖 Bật tự động duyệt đề nghị' : '✋ Tắt tự động duyệt'); };
-  setInterval(() => { if (!S.autoOk || !offers.length) return; for (const o of [...offers]) { const c = COS.get(o.co); answerOffer(o.id, true); log(`🤖 Tự duyệt: <b>${c?.name || o.co}</b> · $${fmt(o.price)}/ph`); } }, 1500);
+  setInterval(() => { if (!S.autoOk || !offers.length) return; for (const o of [...offers]) { const c = COS.get(o.co); answerOffer(o.id, true); log(`🤝 Đã đồng ý cho <b>${c?.name || o.co}</b> thuê thêm phòng.`); } }, 1500);
 }
 
 // ===================== screensaver: floating button + rotating floors =====================
 {
-  const b = document.createElement('button'); b.id = 'zenBtn'; b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; document.body.append(b);
+  const b = document.createElement('button'); b.id = 'zenBtn'; b.className = 'btn'; b.textContent = '🌙'; b.title = 'Màn hình chờ (Z)'; ($('camBar') || document.body).append(b);
   b.onclick = () => { setZen(!zen); b.textContent = zen ? '✕' : '🌙'; };
   addEventListener('keydown', e => { if (e.key === 'z' || e.key === 'Z' || e.key === 'Escape') setTimeout(() => b.textContent = zen ? '✕' : '🌙'); });
   const lab = document.createElement('div'); lab.id = 'zenFloor'; document.body.append(lab);
@@ -1139,7 +1201,54 @@ setInterval(() => {
 // modern theme last, so it wins
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/theme.css'; document.head.append(l); }
 
-window.__game = { renderer, log, missionsUI, dayEnd, setZen: v => setZen(v), statsUI, dark, inviteSend, flyTo, G, emps, ROOMS, people, COS, crew, offers: () => offers, answerOffer };
+// ===================== performance panel (⏱️ next to settings) =====================
+{
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = '⏱️'; b.title = 'Hiệu suất'; $('setBtn').before(b);
+  const P = document.createElement('div'); P.id = 'perfP'; document.body.append(P);
+  b.onclick = () => { if (P.classList.toggle('on') && $('statsP').classList.contains('on')) document.querySelector('[title="Số liệu máy thật"]').click(); draw(); };
+  const st = document.createElement('style'); st.textContent = `#perfP{position:fixed;top:52px;right:10px;z-index:12;display:none;width:250px;background:rgba(17,24,39,.85);backdrop-filter:blur(12px);border:1px solid #ffffff1f;border-radius:14px;padding:12px;color:#e5e7eb;font-size:12px;box-shadow:0 8px 24px #0006}
+  #perfP.on{display:block}#perfP .big{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}#perfP .big b{font-size:28px;font-weight:700}#perfP .big span{color:#9ca3af}
+  #perfP .pbars{display:flex;gap:10px;justify-content:space-around;margin:4px 0 10px}#perfP .pb{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}#perfP .pb .t{width:26px;height:80px;border-radius:7px;background:#ffffff14;position:relative;overflow:hidden}#perfP .pb .t i{position:absolute;left:0;right:0;bottom:0;border-radius:7px;transition:height .6s}#perfP .pb b{font-size:12px}#perfP .pb span{font-size:10px;color:#9ca3af}#perfP .who{font-size:11px;color:#9ca3af;margin-bottom:2px}
+  #perfP canvas{width:100%;height:40px;display:block;margin-bottom:8px;border-radius:6px;background:#ffffff0d}
+  #perfP .r{display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid #ffffff0f}#perfP .r span{color:#9ca3af}`;
+  document.head.append(st);
+  let last = performance.now();
+  function draw() {
+    const now = performance.now(), sec = (now - last) / 1000; last = now;
+    const I = renderer.info;
+    const busy = PF.cpu / (sec * 1000) * 100, fps = PF.n / Math.max(.001, sec), ms = PF.n ? PF.cpu / PF.n : 0, rms = PF.n ? PF.gpuSub / PF.n : 0;
+    PF.fpsNow = fps; PF.hist.push(fps); if (PF.hist.length > 60) PF.hist.shift(); PF.n = PF.t = PF.cpu = PF.gpuSub = 0;
+    if (!P.classList.contains('on')) return;
+    const cap = PERF[S.perf || 'balanced'].fps || 60, col = fps >= cap * .85 ? '#4ade80' : fps >= cap * .55 ? '#fbbf24' : '#f87171';
+    const vis = [...people].filter(p => p.g.visible).length, heap = performance.memory ? (performance.memory.usedJSHeapSize / 2 ** 20).toFixed(0) + ' MB' : '–';
+    const q = { eco: 'Tiết kiệm', balanced: 'Cân bằng', high: 'Đẹp nhất' }[S.perf] || S.perf;
+    const row = (l, v) => `<div class="r"><span>${l}</span><b>${v}</b></div>`;
+    // only the game itself: CPU = main-thread time the game spends per second, GPU = measured GPU time of its frames,
+    // RAM = the desktop app's own processes (exact) or, in a browser, the game's JS heap + GPU buffers (estimate)
+    const T = lastData?.totals || {}, cores = lastData?.cores || navigator.hardwareConcurrency || 4;
+    const me = APP && lastData?.companies?.find(c => c.key === 'appcorp');
+    const cpu = APP && me ? me.load : busy / cores, gpu = GQ.pct;
+    const texMB = (I.memory.textures * 2 + I.memory.geometries * .15) , jsMB = performance.memory ? performance.memory.usedJSHeapSize / 2 ** 20 : 0;
+    const ramMB = APP && me ? me.memMB : jsMB + texMB;
+    const bar = (l, pct, txt, c) => `<div class="pb"><div class="t"><i style="height:${Math.max(2, Math.min(100, pct)).toFixed(0)}%;background:${c}"></i></div><b>${txt}</b><span>${l}</span></div>`;
+    const bars = `<div class="who">Riêng game đang dùng${APP ? '' : ' (ước tính)'}</div><div class="pbars">`
+      + bar('CPU', cpu, cpu.toFixed(1) + '%', '#60a5fa')
+      + bar('RAM', T.memTotal ? ramMB * 2 ** 20 / T.memTotal * 100 : ramMB / 80, ramMB >= 1024 ? (ramMB / 1024).toFixed(1) + ' GB' : ramMB.toFixed(0) + ' MB', '#a78bfa')
+      + bar('GPU', gpu, gpu == null ? '–' : gpu.toFixed(0) + '%', '#34d399') + '</div>';
+    P.innerHTML = bars + `<div class="big"><b style="color:${col}">${fps.toFixed(0)}</b><span>FPS · ${PERF[S.perf || "balanced"].fps ? "tối đa " + cap : "không giới hạn"}</span></div><canvas width="226" height="40"></canvas>`
+      + row('Thời gian xử lý mỗi khung', ms.toFixed(1) + ' ms') + row('Trong đó vẽ hình', rms.toFixed(1) + ' ms')
+      + row('Lệnh vẽ (draw calls)', fmt(I.render.calls)) + row('Số tam giác', fmt(I.render.triangles))
+      + row('Nhân vật đang hiện / tổng', `${vis} / ${people.size}`) + row('Độ phân giải', `${(renderer.getPixelRatio() * 100).toFixed(0)}%`)
+      + row('Bộ nhớ JS', heap) + row('Texture / mô hình', `${I.memory.textures} / ${I.memory.geometries}`)
+      + row('Chất lượng', q + (S.autoPerf ? ` · tự động${S.autoLvl ? ` (hạ ${S.autoLvl} bậc)` : ''}` : ''));
+    const c = P.querySelector('canvas').getContext('2d'), H = PF.hist, mx = Math.max(cap, ...H);
+    c.strokeStyle = '#ffffff22'; c.beginPath(); c.moveTo(0, 40 - cap / mx * 38); c.lineTo(226, 40 - cap / mx * 38); c.stroke();
+    c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); H.forEach((v, i) => { const x = i / 59 * 226, y = 40 - v / mx * 38; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+  }
+  setInterval(draw, 1000);
+}
+
+window.__game = { renderer, autoPerfTick, log, missionsUI, dayEnd, setZen: v => setZen(v), statsUI, dark, inviteSend, flyTo, G, emps, ROOMS, people, COS, crew, offers: () => offers, answerOffer };
 for (const r of ROOMS) if (G.leases[r.id]) drawSign(r);
 
 /* =========================================================

@@ -3,3 +3,6 @@ save.json
 .claude/
 node_modules/
 *.log
+node_modules/
+src-tauri/target/
+src-tauri/gen/

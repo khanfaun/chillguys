@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: no plugin permissions; only the app's own read-only `sample` command.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
