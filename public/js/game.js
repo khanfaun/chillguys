@@ -417,7 +417,7 @@ alertsEl.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return
   const stats = document.createElement('div'); stats.id = 'statsP';
   for (const id of ['rev', 'cpu', 'ram', 'gpu', 'net']) { const pill = $(id).closest('.pill'); if (pill) stats.append(pill); }
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '📊'; b.title = 'Số liệu máy thật'; $('setBtn').before(b); document.body.append(stats);
-  b.onclick = () => { const on = stats.classList.toggle('on'), sf = $('staff'); if (on) $('perfP')?.classList.remove('on'); if (on) { stats._hid = sf.style.display !== 'none'; sf.style.display = 'none'; } else if (stats._hid) sf.style.display = ''; };
+  b.onclick = () => { const on = stats.classList.toggle('on'), sf = $('staff'); if (on && $('perfP')?.classList.contains('on')) document.querySelector('[title="Hiệu suất"]').click(); if (on) { stats._hid = sf.style.display !== 'none'; sf.style.display = 'none'; } else if (stats._hid) sf.style.display = ''; };
   $('pwPill').title = 'Hạn mức điện: mỗi công ty chỉ được dùng tối đa X% RAM máy thật. App nào vượt → phòng của công ty đó bị cúp điện. Nâng cấp Phòng năng lượng để tăng hạn mức.';
   const st = document.createElement('style');
   st.textContent = `#statsP{position:fixed;top:50px;right:10px;display:none;flex-direction:column;gap:6px;z-index:9}#statsP.on{display:flex}
@@ -774,7 +774,7 @@ const lightsOff = () => { const h = hourNow(); return h < 7 || h >= 18.6 || CLOC
 let dn = dayNight(1, lightsOff()), dnT = 0, hudT = 0, signT = 0;
 const clock = new THREE.Clock();
 // ---- performance: frame cap (lower when you're away / in screensaver), adaptive resolution
-const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 2048 }, high: { fps: 0, pr: 2, sh: 4096 } };
+const PERF = { eco: { fps: 30, pr: 1, sh: 1024 }, balanced: { fps: 50, pr: 1.25, sh: 2048 }, high: { fps: 0, pr: 1.5, sh: 4096 } };
 // ---- tilt-shift (miniature look): sharp band across the middle, blur above and below
 renderer.info.autoReset = false;
 let composer = null, tiltH, tiltV;
@@ -1212,7 +1212,12 @@ setInterval(() => {
 {
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '⏱️'; b.title = 'Hiệu suất'; $('setBtn').before(b);
   const P = document.createElement('div'); P.id = 'perfP'; document.body.append(P);
-  b.onclick = () => { if (P.classList.toggle('on') && $('statsP').classList.contains('on')) document.querySelector('[title="Số liệu máy thật"]').click(); draw(); };
+  b.onclick = () => {   // like 📊: opening hides the companies panel, closing brings it back
+    const on = P.classList.toggle('on'), sf = $('staff');
+    if (on) { if ($('statsP').classList.contains('on')) document.querySelector('[title="Số liệu máy thật"]').click(); P._hid = sf.style.display !== 'none'; sf.style.display = 'none'; }
+    else if (P._hid) sf.style.display = '';
+    draw();
+  };
   const st = document.createElement('style'); st.textContent = `#perfP{position:fixed;top:52px;right:10px;z-index:12;display:none;width:250px;background:rgba(17,24,39,.85);backdrop-filter:blur(12px);border:1px solid #ffffff1f;border-radius:14px;padding:12px;color:#e5e7eb;font-size:12px;box-shadow:0 8px 24px #0006}
   #perfP.on{display:block}#perfP .big{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}#perfP .big b{font-size:28px;font-weight:700}#perfP .big span{color:#9ca3af}
   #perfP .pbars{display:flex;gap:10px;justify-content:space-around;margin:4px 0 10px}#perfP .pb{display:flex;flex-direction:column;align-items:center;gap:4px;flex:1}#perfP .pb .t{width:26px;height:80px;border-radius:7px;background:#ffffff14;position:relative;overflow:hidden}#perfP .pb .t i{position:absolute;left:0;right:0;bottom:0;border-radius:7px;transition:height .6s}#perfP .pb b{font-size:12px}#perfP .pb span{font-size:10px;color:#9ca3af}#perfP .who{font-size:11px;color:#9ca3af;margin-bottom:2px}
