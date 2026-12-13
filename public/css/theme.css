@@ -72,3 +72,5 @@ body.zen #zenFloor{opacity:.75}
 .askM .askOk.danger{background:#e04848!important;border-color:#e04848!important}
 .askM .askOk:hover{filter:brightness(1.12)}
 .askM .box{border-color:rgba(255,255,255,.14)!important}
+
+#top .btn.lit,#top #wxPill.lit{background:rgba(120,150,255,.32)!important;border-color:rgba(150,175,255,.75)!important;box-shadow:0 0 0 1px rgba(150,175,255,.35),0 0 14px rgba(120,150,255,.35)!important}

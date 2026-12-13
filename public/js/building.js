@@ -48,10 +48,10 @@ export const TYPES = {
 // room: [x0, z0, x1, z1, door side (s|n|e|w), type, {lvl, dx}]
 export const PLAN = [
  { corr: [[-29,-9,6,-6],[3,-6,6,10],[-29,10,36,13],[21,-14,24,10],[6,-14,21,-11]],
-   rooms: [[-29,-22,-19,-9,'s','office',{lvl:1}],[-19,-22,-9,-9,'s','office'],[-9,-22,6,-9,'s','office'],[6,-22,18,-14,'s','office'],[18,-22,36,-14,'s','power'],
+   rooms: [[-29,-22,-19,-9,'s','office',{lvl:1}],[-19,-22,-9,-9,'s','office'],[-9,-22,6,-9,'s','office'],[6,-22,18,-14,'s','office'],[18,-22,36,-14,'s','meeting',{lvl:1}],
      [-29,-6,-16,10,'n','office'],[-16,-6,-5,10,'n','cafe'],[-5,-6,3,10,'e','restroom',{lvl:1}],[6,-11,21,0,'n','office'],[6,0,21,10,'w','office'],
      [24,-14,36,-2,'w','canteen'],[24,-2,36,10,'w','office'],[-29,13,-17,22,'n','office'],[-17,13,-6,22,'n','arcade'],[-6,13,12,22,'n','lobby',{lvl:1,dx:0}],
-     [12,13,24,22,'n','office'],[24,13,36,22,'n','office'],[-36,2.2,-29,22,'n','tech',{lvl:1}]] },
+     [12,13,24,22,'n','office'],[24,13,36,22,'n','office'],[-36,2.2,-29,22,'n','petpark']] },
  { corr: [[-29,-14,12,-11],[12,-14,15,8],[15,-14,36,-11],[-29,-3,12,0],[9,0,12,22],[12,8,36,11]],
    rooms: [[-29,-22,-18,-14,'s','office'],[-18,-22,-8,-14,'s','office'],[-8,-22,4,-14,'s','playstation'],[4,-22,15,-14,'s','office'],[15,-22,36,-14,'s','office'],
      [-29,-11,-17,-3,'n','office'],[-17,-11,-6,-3,'n','yoga'],[-6,-11,12,-3,'n','office'],[-29,0,-17,11,'n','office'],[-17,0,-6,11,'n','restroom',{lvl:1}],
@@ -63,10 +63,10 @@ export const PLAN = [
      [-6,4,4,11,'n','office'],[4,4,16,11,'n','office'],[16,-9,26,4,'w','office'],[26,-9,36,4,'n','office'],[16,4,26,11,'s','server'],[26,4,36,11,'s','office'],
      [-29,14,-17,22,'n','restroom',{lvl:1}],[-17,14,-5,22,'n','office'],[-5,14,8,22,'n','office'],[8,14,22,22,'n','office'],[22,14,36,22,'n','office'],[-36,2.2,-29,22,'n','library']] },
  { corr: [[-29,-9,36,-6],[20,-6,23,9],[-14,9,36,12],[-14,-6,-11,9]],
-   rooms: [[-29,-22,-18,-9,'s','nap'],[-18,-22,-6,-9,'s','office'],[-6,-22,6,-9,'s','office',{gone:1}],[6,-22,19,-9,'s','office',{gone:1}],[19,-22,36,-9,'s','office',{gone:1}],
-     [23,-6,36,3,'w','sauna'],[23,3,36,9,'w','office'],[-11,-6,4,9,'s','library'],[4,-6,20,2,'n','office'],[4,2,20,9,'s','massage'],
+   rooms: [[-29,-22,-18,-9,'s','nap'],[-18,-22,-6,-9,'s','office'],[-6,-22,6,-9,'s','library',{lvl:1}],[6,-22,19,-9,'s','meeting',{lvl:1}],[19,-22,36,-9,'s','power',{lvl:1}],
+     [23,-6,36,3,'w','sauna'],[23,3,36,9,'w','office'],[-11,-6,20,9,'s','hq',{lvl:3}],[4,-6,20,2,'n','office',{gone:1}],[4,2,20,9,'s','massage',{gone:1}],
      [-29,-6,-14,4,'n','office'],[-29,4,-14,12,'e','office'],[-29,12,-12,22,'n','restroom',{lvl:1}],[-12,12,2,22,'n','office'],[2,12,14,22,'n','office'],
-     [14,12,24,22,'n','office'],[24,12,36,22,'n','office'],[-36,2.2,-29,22,'n','petpark'],[-6,-22,36,-9,'s','hq',{lvl:3}]] },
+     [14,12,24,22,'n','office'],[24,12,36,22,'n','office'],[-36,2.2,-29,22,'n','tech',{lvl:1}]] },
 ];
 // rooms built around a screen must have their back wall (screen) far from the camera: face s or e. Swap types if not.
 { const SCR = ['cinema', 'playstation', 'karaoke', 'arcade', 'meeting'], FIX = ['lobby', 'restroom', 'hall', 'tech', 'power', 'server'];
@@ -99,7 +99,12 @@ const STYLES = {
     { tex: 'tile', tint: '#fff3e0', wall: '#fff8ec', fab: '#f77f00', wood: '#8b5e3c', chair: 'chairRounded', table: 'tableRound' },
   ],
   library: [{ tex: 'carpet', tint: '#8a6f5a', wall: '#efe6da', fab: '#7f1d1d', wood: '#5b3a29' }, { tex: 'wood', tint: '#ffffff', wall: '#e9ede4', fab: '#3a5a40', wood: '#8b5e3c' }],
-  meeting: [{ tex: 'carpet', tint: '#a3b1c6', wall: '#edf1f7', fab: '#1d3557', wood: '#5a3d2b' }, { tex: 'wood', tint: '#ffffff', wall: '#f3ede4', fab: '#bc4749', wood: '#8b5e3c' }, { tex: 'carpet', tint: '#b7c4a8', wall: '#eff3ea', fab: '#344e41', wood: '#c8a27a' }],
+  meeting: [
+    { tex: 'carpet', tint: '#9fb3d1', wall: '#e8eef7', fab: '#1d3557', wood: '#2b2d42', theme: 'blue' },
+    { tex: 'wood', tint: '#ffffff', wall: '#f4ece0', fab: '#bc4749', wood: '#8b5e3c', theme: 'wood' },
+    { tex: 'carpet', tint: '#b7c4a8', wall: '#eef3ea', fab: '#344e41', wood: '#5b4636', theme: 'green' },
+    { tex: 'herring', tint: '#c9a27a', wall: '#1f2a44', fab: '#7a1f2b', wood: '#3b2418', theme: 'gold' },
+  ],
   nap: [{ tex: 'carpet', tint: '#c6b8d8', wall: '#efeaf7', fab: '#6d597a', wood: '#d4b896' }],
   lobby: [{ tex: 'marble', tint: '#ffffff', wall: '#efe9df', fab: '#1f6f78', wood: '#6b4226' }],
   hq: [{ tex: 'herring', tint: '#b98b62', wall: '#1f2a44', fab: '#7a1f2b', wood: '#3b2418', chair: 'chairModernFrameCushion', desk: 'tableGlass' }],
@@ -122,7 +127,7 @@ PLAN.forEach((F, f) => F.rooms.forEach(([x0, z0, x1, z1, face, type, o = {}], i)
   r.name = type === 'hq' ? '🏛️ Trụ sở Chill Corp' : type === 'office' ? `${TYPES.office.icon} VP ${r.num}${['', ' S', ' M', ' L'][W * D >= 150 ? 3 : W * D >= 105 ? 2 : 1]}` : `${TYPES[type].icon} ${TYPES[type].name}`;
   r.tier = W * D >= 150 ? 3 : W * D >= 105 ? 2 : 1;
   r.dX = o.dx ?? (type === 'lobby' ? 0 : -W / 2 + 1.4);
-  { const h = (f * 31 + i * 17) % 997, P = STYLES[type]; if (P) { const st = P[h % P.length]; r.sty = st; r.tex = st.tex; r.tint = st.tint; r.wallColor = st.wall; } }
+  { const h = (f * 31 + i * 17) % 997, P = STYLES[type]; if (P) { const st = type === 'meeting' ? P[f % P.length] : P[h % P.length]; r.sty = st; r.tex = st.tex; r.tint = st.tint; r.wallColor = st.wall; } }
   if (type === 'restroom') { r.theme = RR_THEMES[f % RR_THEMES.length]; r.tint = r.theme.floor; r.wallColor = r.theme.wall; }
   [r.doorX, r.doorZ] = toW(r, r.dX, D / 2); [r.innerX, r.innerZ] = toW(r, r.dX, D / 2 - 1.3);
   r.nx = Math.round(Math.sin(r.rot)); r.nz = Math.round(Math.cos(r.rot));   // door normal (into the corridor)
@@ -233,16 +238,49 @@ const B_ = {
   },
   lobby(g, r, L, add) {
     // entrance is behind (local back wall) at x=0; corridor door at front x=0. Keep x∈[-1.6,1.6] clear.
-    B(g, 3.6, 1.05, .9, '#24304c', -4, 0, -2.4); B(g, 3.8, .08, 1.1, '#f2efe9', -4, 1.05, -2.4); B(g, .9, 1.05, 2.2, '#24304c', -5.4, 0, -1.2);
-    const logo = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .8), new THREE.MeshBasicMaterial({ map: textTex('APPCORP', { color: '#ffd166', font: 'bold 96px Segoe UI' }), transparent: true }));
-    logo.position.set(-4, .6, -1.94); logo.userData.dyn = true; g.add(logo);
-    add(-4, -3.4, Math.PI, 'guard', { kind: 'npc', back: -.8 });
-    for (const x of [-1.3, 1.3]) { B(g, .25, 1, .25, '#c7ced8', x, 0, 1.2, 0, { m: { metalness: .6, roughness: .3 } }); B(g, .05, .05, .8, '#ffd166', x, .9, 1.2); }
-    sofa(g, 4.2, -1.5, -Math.PI / 2, '#1f6f78', 3); B(g, .9, .4, 1.6, '#e8e2d8', 3, 0, -1.5);
-    for (const v of sofa(g, 4.2, 3.2, -Math.PI / 2, '#1f6f78', 2)) add(v.x, v.z, -Math.PI / 2, 'wait', { kind: 'leisure', back: .8 });
-    rug(g, 0, 0, 3, 12, '#7a2f2f');
-    CY(g, 1.3, .4, '#d9dde3', -4.5, 0, 3.2); CY(g, 1.1, .1, '#5ec8f2', -4.5, .3, 3.2, { m: { roughness: .1 } }); CY(g, .18, 1.3, '#d9dde3', -4.5, .2, 3.2); SP(g, .25, '#d9dde3', -4.5, 1.5, 3.2);
-    bigPlant(g, -5.8, -6.2); bigPlant(g, 5.8, -6.2); plant(g, 5.8, 6.2, 1.2); plant(g, -5.8, 6.2, 1.2);
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, GOLD = '#d4a24c', NAVY = '#1f2a44', MARB = '#f1ede6';
+    // floor: marble border, navy-and-gold runner along the walkway, inlaid compass medallion
+    B(g, 2 * W2 - .4, .015, 2 * D2 - .4, MARB, 0, .006, 0, 0, { cs: false, flat: true });
+    B(g, 3.2, .02, 2 * D2 - .6, GOLD, 0, .01, 0, 0, { cs: false, flat: true }); B(g, 2.9, .025, 2 * D2 - .7, NAVY, 0, .012, 0, 0, { cs: false, flat: true });
+    CY(g, 1.3, .03, GOLD, 0, .013, 0, { seg: 32, cs: false }); CY(g, 1.15, .035, '#f3efe6', 0, .014, 0, { seg: 32, cs: false });
+    for (let k = 0; k < 4; k++) B(g, 2, .04, .12, NAVY, 0, .016, 0, k * Math.PI / 4, { cs: false, flat: true });
+    // reception: navy desk with marble top and gold strip, backlit logo wall behind
+    const RX = -W2 + 2.6, RZ = D2 - 2.4;   // reception faces the street door
+    B(g, 3.6, 1.05, .9, NAVY, RX, 0, RZ); B(g, 3.8, .08, 1.1, MARB, RX, 1.05, RZ); B(g, .9, 1.05, 2.2, NAVY, RX - 1.4, 0, RZ - 1.2); B(g, 3.62, .06, .02, GOLD, RX, .75, RZ - .46, 0, { cs: false });
+    B(g, 5, 2.6, .12, '#2b2d42', RX, 0, D2 - .45); B(g, 5.1, .06, .16, GOLD, RX, 2.6, D2 - .45, 0, { cs: false });
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1), new THREE.MeshBasicMaterial({ map: textTex('🏛️ CHILL CORP', { color: '#ffd166', font: 'bold 88px Segoe UI' }), transparent: true }));
+    logo.position.set(RX, 1.75, D2 - .53); logo.rotation.y = Math.PI; logo.userData.dyn = true; g.add(logo);
+    B(g, 4.6, .04, .04, '#ffd166', RX, 1.15, D2 - .54, 0, { cs: false, m: { emissive: '#ffd166', emissiveIntensity: 1 } });
+    B(g, .35, .25, .3, '#222', RX + .8, 1.13, RZ); B(g, .5, .32, .03, '#5aa9ff', RX + .8, 1.3, RZ - .05, 0, { cs: false, m: { emissive: '#5aa9ff', emissiveIntensity: .6 } });
+    SP(g, .12, '#e63946', RX - .9, 1.16, RZ, { seg: 8 });   // bell
+    add(RX, RZ + .9, Math.PI, 'guard', { kind: 'npc', back: -.8 });
+    // security gates either side of the walkway
+    for (const x of [-1.5, 1.5]) { B(g, .3, 1, 1.2, '#c7ced8', x, 0, 1.2, 0, { m: { metalness: .6, roughness: .3 } }); B(g, .32, .04, 1.22, '#2bb673', x, 1, 1.2, 0, { cs: false, m: { emissive: '#2bb673', emissiveIntensity: .8 } }); }
+    // waiting lounge on the right: L-shaped sofas, coffee table, magazines, floor lamp, rug
+    const LX = W2 - 2.6;
+    rug(g, LX - .3, .2, 4, 5, '#c9b79c'); B(g, 3.6, .03, 4.6, '#e9dcc9', LX - .3, .01, .2, 0, { cs: false });
+    for (const v of sofa(g, W2 - .8, .2, -Math.PI / 2, '#1f6f78', 3)) add(v.x, v.z, -Math.PI / 2, 'wait', { kind: 'leisure', back: .8 });
+    for (const v of sofa(g, LX - .5, -2.4, 0, '#1f6f78', 2)) add(v.x, v.z, 0, 'wait', { kind: 'leisure', back: .8 });
+    B(g, 1.6, .38, .9, '#3b2418', LX - .6, 0, .3); B(g, 1.7, .04, 1, MARB, LX - .6, .38, .3);
+    for (let k = 0; k < 3; k++) B(g, .35, .02, .26, pick(['#e63946', '#3a86ff', '#ffd166']), LX - 1 + k * .38, .42 + k * .005, .3, k * .2, { cs: false });
+    lampLight(g, W2 - .7, -2.6, 1.7); lampLight(g, W2 - .7, 2.9, 1.7);
+    // fountain on the left, front half (water surface sits clearly above the rim: no z-fighting)
+    const FX = -W2 + 2.6, FZ = -D2 + 2.8;
+    CY(g, 1.3, .4, '#d9dde3', FX, 0, FZ, { seg: 24 }); CY(g, 1.12, .03, '#5ec8f2', FX, .41, FZ, { seg: 24, m: { roughness: .1 } });
+    CY(g, .16, 1.2, '#d9dde3', FX, .4, FZ, { seg: 12 }); CY(g, .55, .1, '#d9dde3', FX, 1.6, FZ, { seg: 16 }); CY(g, .45, .03, '#5ec8f2', FX, 1.71, FZ, { seg: 16, cs: false }); SP(g, .18, '#f2f2f2', FX, 1.95, FZ, { seg: 10 });
+    const jet = new THREE.Mesh(new THREE.CylinderGeometry(.05, .45, 1.2, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: .4, depthWrite: false }));
+    jet.position.set(FX, 1.05, FZ); jet.userData.dyn = true; g.add(jet); r.anim.push(t => jet.scale.set(1 + Math.sin(t * 6) * .06, 1, 1 + Math.cos(t * 6) * .06));
+    for (let k = 0; k < 2; k++) { const a = Math.PI / 2 - k * Math.PI / 2, bx = FX + Math.sin(a) * 2, bz = FZ + Math.cos(a) * 2;
+      const q = new THREE.Group(); q.position.set(bx, 0, bz); q.rotation.y = a; g.add(q); B(q, 1.5, .42, .45, '#8b5e3c', 0, 0, 0); B(q, 1.5, .06, .45, '#a47148', 0, .42, 0); add(bx, bz, a + Math.PI, 'bench', { kind: 'leisure', back: .6 }); }
+    // gold-capped columns and a ring chandelier over the medallion
+    for (const [x, z] of [[-2.6, -D2 + 1.2], [2.6, -D2 + 1.2], [-2.6, D2 - 1.2], [2.6, D2 - 1.2]]) { CY(g, .32, 3.3, '#f3efe6', x, 0, z, { seg: 16 }); CY(g, .45, .25, GOLD, x, 0, z, { seg: 16 }); CY(g, .45, .2, GOLD, x, 3.14, z, { seg: 16 }); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .05, 6, 32), new THREE.MeshStandardMaterial({ color: GOLD, metalness: .8, roughness: .3 })); ring.rotation.x = Math.PI / 2; ring.position.set(0, 3.1, 0); g.add(ring);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; SP(g, .1, '#fff3c4', Math.sin(a) * 1.1, 3, Math.cos(a) * 1.1, { seg: 8, cs: false, m: { emissive: '#ffd166', emissiveIntensity: 1.2 } }); }
+    // directory screen + plants + art
+    B(g, .1, 1.6, 1.1, '#111', -W2 + .12, .6, .3); { const dir = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.4), new THREE.MeshBasicMaterial({ map: textTex('📍 Sơ đồ', { color: '#fff', bg: '#24304c', w: 256, h: 360, font: 'bold 40px Segoe UI' }) })); dir.rotation.y = Math.PI / 2; dir.position.set(-W2 + .18, 1.4, .3); g.add(dir); }
+    bigPlant(g, -2.2, -D2 + .7); bigPlant(g, 2.2, -D2 + .7); bigPlant(g, -2.2, D2 - .7); bigPlant(g, 2.2, D2 - .7);
+    plant(g, W2 - .7, D2 - .7, 1.2); plant(g, -W2 + .7, D2 - .7, 1.1);
+    art(g, W2 - .06, -D2 + 1.4, -Math.PI / 2, 1.4, 1);
   },
   cafe(g, r, L, add) {
     B(g, 8, 1.05, .8, '#6b4226', 1.6, 0, -6.1); B(g, 8.1, .08, .9, '#2b1d14', 1.6, 1.05, -6.1);
@@ -412,18 +450,31 @@ const B_ = {
     lounge(g, add, W2 - 1.4, -D2 + 3.2, -Math.PI / 2, 'lounge', '#3b2418', 2);
   },
   meeting(g, r, L, add) {
-    const len = [3.6, 5, 6.4][L - 1], per = [3, 4, 5][L - 1];
-    B(g, len, .08, 1.7, '#5a3d2b', 1.4, .72, -1); B(g, len - .6, .72, .8, '#333', 1.4, 0, -1);
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, th = r.sty?.theme || 'blue', ST = r.sty || {};
+    const T = { blue: { top: '#e9eef5', leg: '#2b2d42', chair: '#1d3557', scr: '#2a6fe0', txt: '📈 KPI Q4 ↗' }, wood: { top: '#8b5e3c', leg: '#5b3a29', chair: '#bc4749', scr: '#e76f51', txt: '💡 Brainstorm' },
+      green: { top: '#5b4636', leg: '#2d3a2e', chair: '#344e41', scr: '#2a9d8f', txt: '🌱 Kế hoạch 2027' }, gold: { top: '#2a180f', leg: '#d4a24c', chair: '#7a1f2b', scr: '#1f2a44', txt: '👑 Hội đồng quản trị' } }[th];
+    const cz = .6, len = Math.max(2.4, Math.min(2 * W2 - 4.5, 3.2 + L * 1.6)), per = Math.max(2, Math.floor(len / 1.05));
+    if (th === 'wood') { CY(g, len / 2 + .3, .06, T.top, 0, .72, cz, { seg: 24 }); g.children[g.children.length - 1].scale.z = .55; } else B(g, len, .08, 1.7, T.top, 0, .72, cz);
+    B(g, len - .7, .72, .7, T.leg, 0, 0, cz);
+    if (th === 'gold') B(g, len + .04, .02, 1.74, '#d4a24c', 0, .8, cz, 0, { cs: false, m: { metalness: .8, roughness: .3 } });
     for (let i = 0; i < per; i++) {
-      const x = 1.4 - len / 2 + .6 + i * ((len - 1.2) / Math.max(1, per - 1));
-      chair(g, x, -2.05, 0, '#2d3a5c'); add(x, -2.05, 0, 'meeting', { kind: 'meet', back: .8 });
-      chair(g, x, .05, Math.PI, '#2d3a5c'); add(x, .05, Math.PI, 'meeting', { kind: 'meet', back: .8 });
-      B(g, .35, .02, .25, '#ddd', x, .77, -1.5, 0, { cs: false }); B(g, .35, .02, .25, '#ddd', x, .77, -.5, 0, { cs: false });
+      const x = -len / 2 + .55 + i * ((len - 1.1) / Math.max(1, per - 1));
+      chair(g, x, cz - 1.05, 0, T.chair); add(x, cz - 1.05, 0, 'meeting', { kind: 'meet', back: .8 });
+      chair(g, x, cz + 1.05, Math.PI, T.chair); add(x, cz + 1.05, Math.PI, 'meeting', { kind: 'meet', back: .8 });
+      B(g, .35, .02, .25, '#ddd', x, .77, cz - .45, 0, { cs: false }); B(g, .35, .02, .25, '#ddd', x, .77, cz + .45, 0, { cs: false });
     }
-    B(g, 3.4, 1.9, .08, '#111', 1.4, .6, -6.8);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.7), new THREE.MeshBasicMaterial({ map: textTex('📈 KPI Q4 ↗', { color: '#fff', bg: '#2a6fe0', w: 512, h: 256, font: 'bold 72px Segoe UI', radius: 10 }) }));
-    sc.position.set(1.4, 1.55, -6.75); g.add(sc);
-    B(g, 1.8, 1.1, .06, '#fff', -3.6, .9, -6.8); bigPlant(g, 6.2, -6.2); plant(g, -4.2, 6, 1.1);
+    // head of the table + screen on the back wall
+    chair(g, len / 2 + .7, cz, -Math.PI / 2, T.chair); add(len / 2 + .7, cz, -Math.PI / 2, 'meeting', { kind: 'meet', back: .8 });
+    const sw = Math.min(3.4, 2 * W2 - 3);
+    B(g, sw + .2, 1.9, .08, '#111', 0, .6, -D2 + .1);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, 1.7), new THREE.MeshBasicMaterial({ map: textTex(T.txt, { color: '#fff', bg: T.scr, w: 512, h: 256, font: 'bold 60px Segoe UI', radius: 10 }) }));
+    sc.position.set(0, 1.55, -D2 + .16); g.add(sc);
+    // per-theme decor along the side walls
+    const SX = W2 - .7;
+    if (th === 'blue') { B(g, 1.8, 1.1, .06, '#fff', -SX + .2, .9, -D2 + .12); bigPlant(g, SX, -D2 + .8); plant(g, -SX, D2 - .8, 1.1); for (let z = -D2 + 1.5; z < D2 - 1.5; z += 1.6) art(g, SX + .55, z, -Math.PI / 2, 1, .8); }
+    if (th === 'wood') { shelf(g, -SX + .2, -D2 + .45, 0, 1.6, 1.9, '#8b5e3c'); shelf(g, SX - .2, -D2 + .45, 0, 1.6, 1.9, '#8b5e3c'); lampLight(g, SX, D2 - .9, 1.5); plant(g, -SX, D2 - .8, 1.2); CY(g, .25, .9, '#f4ece0', SX - .2, 0, cz, { seg: 12 }); SP(g, .18, '#e76f51', SX - .2, 1.05, cz, { seg: 10 }); }
+    if (th === 'green') { for (let x = -SX; x <= SX; x += Math.max(1.2, (2 * SX) / 6)) plant(g, x, -D2 + .55, .9); bigPlant(g, SX, D2 - .9); bigPlant(g, -SX, D2 - .9); B(g, .06, 1.6, Math.min(4, 2 * D2 - 2), '#3a5a40', -W2 + .12, .4, 0, 0, { cs: false }); }
+    if (th === 'gold') { for (const x of [-SX + .3, SX - .3]) { CY(g, .22, 2.3, '#f3efe6', x, 0, -D2 + .5, { seg: 14 }); CY(g, .3, .12, '#d4a24c', x, 2.2, -D2 + .5, { seg: 14 }); } shelf(g, -SX + .2, D2 - .5, Math.PI, 1.4, 1.8, '#3b2418'); bigPlant(g, SX, D2 - .9); B(g, 2 * W2 - 1, .02, 2 * D2 - 1.4, '#1f2a44', 0, .006, 0, 0, { cs: false }); }
   },
   karaoke(g, r, L, add) {   // KTV box: big TV on the back wall, U-shaped sofa around a low table, column speakers, neon
     const W2 = r.W / 2 / K, D2 = r.D / 2 / K, bz = -D2 + .4, tw = Math.min(2 * W2 - 4, 4.2), th = tw * .56;
@@ -485,28 +536,54 @@ const B_ = {
     }
     lampLight(g, -4, 6, 1.4); plant(g, 6.2, 6.2, 1.1);
   },
-  sauna(g, r, L, add) {
-    B(g, 12, 2.4, .1, '#b97a45', 1, 0, -6.9);
-    const n = [4, 7, 10][L - 1];
-    B(g, 10, .45, .9, '#c58b52', 1.2, 0, -5.6); B(g, 10, .25, .9, '#c58b52', 1.2, 0, -4.7);
-    for (let i = 0; i < n; i++) { const x = -2.6 + (i % 5) * 1.6 + (i >= 5 ? .8 : 0), z = i < 5 ? -5.6 : -4.7, y = i < 5 ? .45 : .25; add(x, z, 0, 'sauna', { kind: 'leisure', y, back: -1.2 }); }
-    B(g, 1, .8, 1, '#444', -3.6, 0, 3.6); for (let k = 0; k < 8; k++) SP(g, .14, '#777', -3.8 + (k % 3) * .2, .85, 3.4 + Math.floor(k / 3) * .2, { seg: 6 });
+  sauna(g, r, L, add) {   // cedar sauna: tiered benches on the back wall, heater with stones, cold plunge, showers, towel rack
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, BW = 2 * W2 - .6, CED = '#c58b52', DARK = '#8a5a32';
+    for (let x = -W2 + .3; x < W2 - .2; x += .5) B(g, .46, 2.4, .08, x % 1 > 0 ? CED : '#b97a45', x + .23, 0, -D2 + .06, 0, { cs: false });   // slatted back wall
+    for (const [z, y, d] of [[-D2 + .6, .9, .9], [-D2 + 1.5, .45, .9]]) { B(g, BW, y, d, DARK, 0, 0, z); B(g, BW, .06, d + .04, CED, 0, y, z); }
+    const n = [5, 8, 12][L - 1], per = Math.ceil(n / 2), step = (BW - 1) / Math.max(1, per - 1);
+    for (let i = 0; i < n; i++) { const top = i < per, x = -BW / 2 + .5 + (i % per) * step; add(x, top ? -D2 + .6 : -D2 + 1.5, 0, 'sauna', { kind: 'leisure', y: top ? .96 : .51, back: -1.2 }); }
+    // heater + stones + bucket
+    const HX = W2 - 1.1, HZ = -D2 + 3.2; B(g, .9, .8, .9, '#3a3a3a', HX, 0, HZ); B(g, 1, .08, 1, '#222', HX, .8, HZ);
+    for (let k = 0; k < 9; k++) SP(g, .13, pick(['#6b6b6b', '#808080', '#5a5a5a']), HX - .25 + (k % 3) * .25, .93, HZ - .25 + Math.floor(k / 3) * .25, { seg: 6 });
+    CY(g, .17, .26, DARK, HX - 1, 0, HZ + .3, { seg: 12 }); B(g, .04, .04, .55, '#6b4226', HX - 1, .3, HZ + .1, .3, { cs: false });
     const steam = new THREE.Group(); steam.userData.dyn = true; g.add(steam);
-    const puffs = [...Array(10)].map(() => { const m = new THREE.Mesh(geo('sp8', () => new THREE.SphereGeometry(1, 8, 6)), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .3, depthWrite: false })); steam.add(m); m.userData.p = Math.random(); return m; });
-    r.anim.push(t => puffs.forEach((m, i) => { const q = (t * .15 + m.userData.p) % 1; m.position.set(-3.6 + Math.sin(i + t) * .5 + q * 3, .9 + q * 2, 3.6 - q * 6); m.scale.setScalar(.2 + q * .6); m.material.opacity = .35 * (1 - q); }));
-    if (L >= 3) { B(g, 2.6, .5, 1.8, '#d9dde3', 4.6, 0, 4.4); B(g, 2.3, .02, 1.5, '#5ec8f2', 4.6, .48, 4.4, 0, { m: { roughness: .1 } }); }
-    B(g, .5, .9, .4, '#e9dcc9', 6.2, 0, 6.2);
+    const puffs = [...Array(12)].map(() => { const m = new THREE.Mesh(geo('sp8', () => new THREE.SphereGeometry(1, 8, 6)), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .3, depthWrite: false })); steam.add(m); m.userData.p = Math.random(); return m; });
+    r.anim.push(t => puffs.forEach((m, i) => { const q = (t * .18 + m.userData.p) % 1; m.position.set(HX + Math.sin(i * 2 + t) * .4 - q * 2.5, 1 + q * 1.6, HZ + Math.cos(i + t) * .4 - q * 1.5); m.scale.setScalar(.2 + q * .7); m.material.opacity = .32 * (1 - q); }));
+    // thermometer + hourglass + towels
+    B(g, .25, .5, .04, '#f4ece0', -W2 + .9, 1.3, -D2 + .14, 0, { cs: false }); CY(g, .03, .38, '#e63946', -W2 + .9, 1.35, -D2 + .17, { seg: 6, cs: false });
+    for (let k = 0; k < 5; k++) B(g, .5, .07, .3, pick(['#ffffff', '#e9c46a', '#a8dadc']), -W2 + .6, .3 + k * .08, D2 - 1.2, 0, { cs: false });
+    B(g, .6, .25, .4, DARK, -W2 + .6, 0, D2 - 1.2);
+    // cold plunge pool + showers along the front
+    if (D2 > 5) { const PX = W2 - 1.6, PZ = D2 - 1.7; B(g, 2.4, .55, 2, '#d9dde3', PX, 0, PZ); B(g, 2.1, .02, 1.7, '#5ec8f2', PX, .52, PZ, 0, { m: { roughness: .1 } }); }
+    for (let x = -W2 + 2.2; x < W2 - 3.5; x += 1.3) { B(g, .07, 2, 1, '#b9c4cc', x - .6, 0, D2 - .55); CY(g, .04, .5, '#c0c0c0', x, 1.8, D2 - .2, { seg: 6 }); CY(g, .14, .04, '#c0c0c0', x, 1.9, D2 - .35, { seg: 10 }); B(g, 1.1, .02, .9, '#8fb8d8', x, .01, D2 - .55, 0, { cs: false }); }
+    plant(g, -W2 + .7, -D2 + 2.6, .9);
   },
-  massage(g, r, L, add) {
-    const n = [2, 3, 4][L - 1];
+  massage(g, r, L, add) {   // spa: beds in a row along the long side, candles, aroma diffuser, pebble path, little stone fountain
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, long = D2 > W2, LEN = long ? D2 : W2, SIDE = long ? W2 : D2;
+    const P = (u, v) => long ? [v, u] : [u, v];   // u runs along the long axis, v across
+    const n = Math.max(2, Math.min([2, 3, 5][L - 1] + 1, Math.floor((2 * LEN - 4) / 2.6)));
+    const u0 = -LEN + 2.2, step = (2 * LEN - 4.4) / Math.max(1, n - 1), bv = -SIDE + 1.3;
     for (let i = 0; i < n; i++) {
-      const x = -2 + i * 2.3, bz = -3;
-      B(g, .8, .7, 2, '#f2efe9', x, 0, bz); B(g, .78, .1, 1.95, '#e0c9a6', x, .7, bz); CY(g, .14, .1, '#fff', x, .75, bz - .8, { seg: 10 });
-      add(x, bz + .9, 0, 'massage', { kind: 'bed', y: .82, back: -1 });
-      B(g, .6, .02, 1.6, '#cdb4db', x, .01, bz + 2.2, 0, { cs: false });
+      const u = u0 + i * step, [x, z] = P(u, bv), ry = long ? Math.PI / 2 : 0;
+      const bed = new THREE.Group(); bed.position.set(x, 0, z); bed.rotation.y = ry; g.add(bed);
+      B(bed, .8, .7, 2, '#f2efe9', 0, 0, 0); B(bed, .78, .1, 1.95, '#e0c9a6', 0, .7, 0); CY(bed, .14, .1, '#fff', 0, .75, -.8, { seg: 10 });
+      B(bed, .5, .06, .4, pick(['#cdb4db', '#a8dadc', '#ffd6a5']), 0, .82, .6, 0, { cs: false });
+      add(x + (long ? .9 : 0), z + (long ? 0 : .9), ry, 'massage', { kind: 'bed', y: .82, back: -1 });
+      if (i < n - 1) { const [px, pz] = P(u + step / 2, bv - .2); plant(g, px, pz, .55); }
+      const [sx, sz] = P(u, bv + 1.5); B(g, .4, .45, .4, '#8a5a44', sx, 0, sz); CY(g, .04, .1, '#fff8dc', sx, .45, sz, { seg: 8, cs: false });   // side stool + candle
     }
-    for (let k = 0; k < 6; k++) { CY(g, .05, .12, '#fff', -3.6 + k * .25, 1.05, -6.4, { seg: 8, cs: false }); }
-    B(g, 2, 1, .5, '#8a5a44', -2.8, 0, -6.4); bigPlant(g, 6.2, -6.2); plant(g, 6.2, 6.2); lampLight(g, -4, 6);
+    // pebble path along the middle
+    for (let k = 0; k < Math.floor(2 * LEN / .7) - 2; k++) { const [x, z] = P(-LEN + 1.4 + k * .7, SIDE - 1.6 + Math.sin(k) * .2); CY(g, .22, .02, pick(['#d6ccc2', '#b8b0a6', '#e3d5ca']), x, .005, z, { seg: 8, cs: false }); }
+    // candle shelf, aroma diffuser with mist, stone fountain
+    { const [x, z] = P(LEN - 1.2, -SIDE + .4); B(g, long ? 1.6 : .4, .9, long ? .4 : 1.6, '#6b4226', x, 0, z); for (let k = 0; k < 5; k++) { const [cx, cz] = P(LEN - 1.2 + (k - 2) * .28, -SIDE + .4); CY(g, .05, .12, '#fff8dc', cx, .9, cz, { seg: 8, cs: false }); } }
+    { const [x, z] = P(LEN - 1, SIDE - .8); CY(g, .5, .35, '#9e9e9e', x, 0, z, { seg: 16 }); CY(g, .42, .03, '#5ec8f2', x, .35, z, { seg: 16, cs: false }); SP(g, .18, '#7d7d7d', x, .45, z, { seg: 8 }); SP(g, .12, '#8d8d8d', x, .62, z, { seg: 8 });
+      const drop = new THREE.Mesh(geo('sp6', () => new THREE.SphereGeometry(1, 6, 4)), new THREE.MeshBasicMaterial({ color: '#bfe9ff' })); drop.userData.dyn = true; g.add(drop);
+      r.anim.push(t => { const q = (t * 1.2) % 1; drop.position.set(x, .7 - q * .35, z); drop.scale.setScalar(.04); }); }
+    { const [x, z] = P(-LEN + 1.2, SIDE - .8); CY(g, .14, .25, '#f4ece0', x, 0, z, { seg: 10 }); const mist = new THREE.Group(); mist.userData.dyn = true; g.add(mist);
+      const ps = [...Array(5)].map(() => { const m = new THREE.Mesh(geo('sp8', () => new THREE.SphereGeometry(1, 8, 6)), new THREE.MeshBasicMaterial({ color: '#e9d8ff', transparent: true, opacity: .3, depthWrite: false })); m.userData.p = Math.random(); mist.add(m); return m; });
+      r.anim.push(t => ps.forEach(m => { const q = (t * .25 + m.userData.p) % 1; m.position.set(x + Math.sin(t + m.userData.p * 6) * .1, .3 + q * 1.1, z); m.scale.setScalar(.06 + q * .2); m.material.opacity = .3 * (1 - q); })); }
+    bigPlant(g, ...P(-LEN + .9, -SIDE + .9)); lampLight(g, ...P(0, SIDE - .7));
+    for (let k = 0; k < 3; k++) { const [x, z] = P(-LEN + 2 + k * 2, -SIDE + .1); art(g, x, z, long ? Math.PI / 2 : 0, 1, .7); }
   },
   petpark(g, r, L, add) {
     for (const [x, z] of [[-3, -5], [5, -5.6], [5.5, 4.5]]) { CY(g, .12, 1.2, '#7a5236', x, 0, z, { seg: 8 }); SP(g, .9, '#4caf50', x, 1.7, z, { seg: 8 }); }
@@ -590,6 +667,13 @@ B_.restroom = function (g, r, L, add) {
   { const ws = new THREE.Group(); ws.position.set(-W2 + 3.2, 0, D2 - 2.4); ws.rotation.y = .6; g.add(ws); for (const sd of [-1, 1]) { const pnl = B(ws, .5, .7, .03, '#ffd000', 0, 0, sd * .12); pnl.rotation.x = sd * .2; } }
   B(g, 1.6, .42, .45, '#8b5e3c', 2, 0, D2 - .55); B(g, 1.6, .06, .45, '#a47148', 2, .42, D2 - .55);
   if (L >= 3) for (let x = -W2 + 4; x < W2 - 1; x += 2.6) { B(g, .05, .7, .9, '#3b2f2f', W2 - .05, 1.2, x * 0 + 2); }
+  { const fz = vz + 1.8;   // space between vanity and front wall
+    if (D2 - fz > 1.6) {
+      for (let x = -W2 + 4.2; x < W2 - 1.5; x += 2.2) { B(g, 1.6, .02, .7, T.part, x, .01, fz + .6, 0, { cs: false }); }
+      B(g, 1.1, .85, .6, '#f2efe9', W2 - .7, 0, fz + .5); B(g, 1, .05, .55, '#cdb4db', W2 - .7, .85, fz + .5); B(g, .4, .3, .05, '#ffffff', W2 - .7, 1.3, fz + .2, 0, { cs: false });   // baby changing
+      B(g, .5, 1.4, .4, '#3a86ff', -W2 + .45, 0, fz + .3); B(g, .35, .5, .03, '#cfe8ff', -W2 + .45, .8, fz + .52, 0, { cs: false });   // tissue vending
+      for (let x = -W2 + 4.5; x < W2 - 2; x += 2.4) art(g, x, D2 - .06, Math.PI, 1, .7);
+      plant(g, 0, D2 - .7, 1); } }
 };
 B_.hall = function (g, r, L, add) {
   const W2 = r.W / 2 / K, D2 = r.D / 2 / K;
@@ -597,13 +681,13 @@ B_.hall = function (g, r, L, add) {
   B(g, 9, .02, 9, '#a83c3c', 0, .012, 0, 0, { cs: false, flat: true }); B(g, 8.2, .025, 8.2, '#e8b04a', 0, .013, 0, 0, { cs: false, flat: true }); B(g, 7.6, .03, 7.6, '#c0504d', 0, .014, 0, 0, { cs: false, flat: true });
   for (let k = 0; k < 4; k++) B(g, 6.6, .035, .25, '#e8b04a', 0, .015, 0, k * Math.PI / 4, { cs: false, flat: true });
   // tiered fountain with statue
-  CY(g, 2.1, .5, '#d9dde3', 0, 0, 0, { seg: 24 }); CY(g, 1.9, .08, '#5ec8f2', 0, .42, 0, { seg: 24, m: { roughness: .1 } });
-  CY(g, .3, 1, '#cfd6dd', 0, .4, 0, { seg: 12 }); CY(g, 1, .18, '#d9dde3', 0, 1.3, 0, { seg: 20 }); CY(g, .85, .05, '#5ec8f2', 0, 1.44, 0, { seg: 20 });
+  CY(g, 2.1, .5, '#d9dde3', 0, 0, 0, { seg: 24 }); CY(g, 1.9, .03, '#5ec8f2', 0, .5, 0, { seg: 24, m: { roughness: .1 } });
+  CY(g, .3, 1, '#cfd6dd', 0, .4, 0, { seg: 12 }); CY(g, 1, .18, '#d9dde3', 0, 1.3, 0, { seg: 20 }); CY(g, .85, .03, '#5ec8f2', 0, 1.48, 0, { seg: 20 });
   CY(g, .2, .6, '#e6e6e6', 0, 1.45, 0, { seg: 10 }); SP(g, .22, '#f2f2f2', 0, 2.25, 0, { seg: 10 }); CY(g, .14, .5, '#efefef', 0, 1.95, 0, { seg: 10 });
   const water = new THREE.Mesh(new THREE.CylinderGeometry(.05, .5, 1, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#bfe9ff', transparent: true, opacity: .45 }));
   water.position.y = 1.0; water.userData.dyn = true; g.add(water); r.anim.push(t => { water.scale.set(1 + Math.sin(t * 6) * .05, 1, 1 + Math.cos(t * 6) * .05); });
   // pillars + planters
-  for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { CY(g, .4, 3.3, '#f3ead8', x, 0, z, { seg: 16 }); CY(g, .55, .3, '#e8b04a', x, 0, z, { seg: 16 }); CY(g, .55, .2, '#e8b04a', x, 3.1, z, { seg: 16 }); }
+  for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) { CY(g, .4, 3.3, '#f3ead8', x, 0, z, { seg: 16 }); CY(g, .55, .3, '#e8b04a', x, 0, z, { seg: 16 }); CY(g, .55, .2, '#e8b04a', x, 3.14, z, { seg: 16 }); }
   for (const [x, z] of [[-8.5, -9], [8.5, -9], [-8.5, 9], [8.5, 9], [0, -10.5]]) if (Math.abs(x) < W2 - 1 && Math.abs(z) < D2 - 1) { B(g, 2.2, .55, .8, '#c46a3a', x, 0, z); for (let k = 0; k < 3; k++) { plant(g, x - .7 + k * .7, z, .7, .55); } }
   // benches around fountain, sofa corners
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, x = Math.sin(a) * 3.6, z = Math.cos(a) * 3.6;
@@ -808,7 +892,7 @@ export function buildRoom(r) {
   if (r.level > 0) {
     plane(g, -hw, -hd, hw, hd, .01, TEX[r.tex || T.tex], (T.tile || 2) / K, r.tint || T.tint || '#fff');
     RB.on = true; B_[r.type](g, r, r.level, add);
-    if (!['hq', 'restroom', 'hall', 'office', 'tech', 'cinema', 'playstation', 'karaoke', 'library'].includes(r.type)) { decorate(g, r, r.level, add); fill(g, r, r.level, add); }
+    if (!['hq', 'meeting', 'restroom', 'hall', 'office', 'tech', 'cinema', 'playstation', 'karaoke', 'library'].includes(r.type)) { decorate(g, r, r.level, add); fill(g, r, r.level, add); }
     RB.on = false;
   } else {
     plane(g, -hw, -hd, hw, hd, .01, TEX.concrete, 3 / K);

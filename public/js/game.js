@@ -24,6 +24,8 @@ const saveGame = () => { if (typeof resetting !== 'undefined' && resetting) retu
 // ---------------- build world ----------------
 buildBuilding();
 bstate.floorsOpen = G.floors;
+{ const moved = {}; for (const k in G.levels) { const [id, ty] = k.split(':'); if (!ROOMS.some(r => r.id === id && r.type === ty)) moved[ty] = Math.max(moved[ty] || 0, G.levels[k]); }
+  for (const r of ROOMS) if (G.levels[r.id + ':' + r.type] == null && moved[r.type] != null && ['power', 'tech', 'library', 'petpark'].includes(r.type)) { G.levels[r.id + ':' + r.type] = moved[r.type]; delete moved[r.type]; } }
 for (const r of ROOMS) { const L = G.levels[r.id + ':' + r.type]; if (L != null && L !== r.level && !(L === 0 && r.level > 0)) { r.level = L; buildRoom(r); } }
 dish.position.set(14, 0, Z0 + 8); roof.add(dish);
 for (const x of [-12, -8, -4]) { const f = new THREE.Group(); f.position.set(x, 1.3, -10); for (let k = 0; k < 3; k++) B(f, 1.2, .03, .2, '#333', 0, 0, 0, k * Math.PI / 3); roof.add(f); acFans.push(f); }
@@ -79,7 +81,7 @@ function roomInfo(r) {
   return info;
 }
 function upgradeRoom(r) {
-  if (r.f >= bstate.floorsOpen) return toast(`Mở Tầng ${r.f + 1} trước đã`);
+  if (r.f >= bstate.floorsOpen && r.type !== 'power') return toast(`Mở Tầng ${r.f + 1} trước đã`);
   if (r.level >= 3) return;
   const cost = upgradeCost(r);
   if (G.money < cost) return toast(`Không đủ tiền: cần $${fmt(cost)}`);
@@ -104,7 +106,7 @@ function refreshBuild() {
     const open = f < bstate.floorsOpen;
     h += `<div class="fl"><h3 style="margin:2px 0 8px;display:flex;justify-content:space-between">Tầng ${f + 1} ${open ? '' : `<button class="btn buy" data-buyfloor="${f}" ${f !== bstate.floorsOpen || G.money < FLOOR_COST[f] ? 'disabled' : ''}>🔓 Mở tầng · $${fmt(FLOOR_COST[f])}</button>`}</h3><div class="rooms">`;
     for (const r of ROOMS.filter(r => r.f === f)) {
-      const cost = upgradeCost(r), can = open && r.level < 3 && G.money >= cost;
+      const cost = upgradeCost(r), can = (open || r.type === 'power') && r.level < 3 && G.money >= cost;
       h += `<div class="rc ${r.level ? '' : 'lock'}"><b>${r.name}</b><div class="stars">${'★'.repeat(r.level)}${'☆'.repeat(3 - r.level)}</div><div class="meta">${r.level ? roomInfo(r) : 'Chưa xây'}</div>
         ${r.level >= 3 ? '<span style="opacity:.7">✅ Tối đa</span>' : `<button class="btn buy" data-room="${r.id}" ${can ? '' : 'disabled'}>${r.level ? '⬆ Nâng cấp' : '🔨 Xây'} · $${fmt(cost)}</button>`}</div>`;
     }
@@ -543,7 +545,7 @@ let lastCut = 0;
 const coShare = c => { const T = lastData?.totals || {}; return T.memTotal ? (c?.memMB || 0) * 1048576 / T.memTotal * 100 : 0; };
 function computePower() {
   const T = lastData?.totals || {}, ram = T.memTotal ? T.memUsed / T.memTotal * 100 : 0;
-  const pl = ROOMS.filter(r => r.type === 'power' && r.level && r.f < bstate.floorsOpen).reduce((a, r) => a + r.level, 0);
+  const pl = ROOMS.filter(r => r.type === 'power' && r.level).reduce((a, r) => a + r.level, 0);
   const cap = Math.min(30, 15 + pl * 2);   // % of real RAM one company may use
   powerUsed = ram; powerCap = cap;
   const now = performance.now(); if (now - lastCut < 6000) return;
@@ -658,7 +660,7 @@ function renderHUD() {
   $('hc').textContent = arr.length; $('nC').textContent = c; $('nW').textContent = w; $('nI').textContent = i;
   { const h = hourNow(); $('clock').textContent = `${WEEKDAYS[CLOCK.day % 7]} ` + String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0') + ' ' + phase(); }
   renderList(arr); renderFloors();
-  if (cardRoom) { const b = $('cardBuy'); if (b) b.disabled = !(G.money >= upgradeCost(cardRoom) && cardRoom.f < bstate.floorsOpen); }
+  if (cardRoom) { const b = $('cardBuy'); if (b) b.disabled = !(G.money >= upgradeCost(cardRoom) && (cardRoom.f < bstate.floorsOpen || cardRoom.type === 'power')); }
 }
 // staff panel: main / full / off
 const MODES = ['main', 'full', 'off'], MODE_NAMES = { main: 'Công ty', full: 'Công ty', off: 'Công ty' };
@@ -760,19 +762,28 @@ renderer.domElement.addEventListener('pointerup', ev => {
 
 // ---------------- loop ----------------
 const CAMS = [
-  { k: 'iso', icon: '🎯', name: 'Mặc định', az: -.72, pol: .86, d: 72 },
-  { k: 'se', icon: '↗️', name: 'Góc Đông Nam', az: .72, pol: .86, d: 72 },
-  { k: 'close', icon: '🔍', name: 'Cận cảnh', az: -.72, pol: .95, d: 36 },
-  { k: 'top', icon: '⬇️', name: 'Từ trên xuống', az: -.2, pol: .22, d: 95 },
-  { k: 'wide', icon: '🏙️', name: 'Toàn cảnh', az: -.5, pol: 1.02, d: 150 },
+  // fit: how much of the floor (half-size ≈ 40 × 24 m) must be on screen; the distance is worked out from the window's shape
+  { k: 'iso', icon: '🎯', name: 'Mặc định', az: -.72, pol: .86, fit: 1, tx: 0, tz: 0 },
+  { k: 'se', icon: '↗️', name: 'Góc Đông Nam', az: .72, pol: .86, fit: 1, tx: 0, tz: 0 },
+  { k: 'close', icon: '🔍', name: 'Cận cảnh', az: -.72, pol: .95, fit: .42, tx: -4, tz: 6 },
+  { k: 'top', icon: '⬇️', name: 'Từ trên xuống', az: 0, pol: .26, fit: 1, tx: 0, tz: 0, top: true },
+  { k: 'wide', icon: '🏙️', name: 'Toàn cảnh', az: -.5, pol: 1.02, fit: 1.9, tx: 0, tz: 0 },
 ];
 let camFly = null;
-function camOffset(c) { return new THREE.Vector3(Math.sin(c.pol) * Math.sin(c.az), Math.cos(c.pol), Math.sin(c.pol) * Math.cos(c.az)).multiplyScalar(c.d); }
-function setCam(c, instant) {
-  const to = camOffset(c);
-  if (instant) { cam.position.copy(controls.target).add(to); return; }
-  camFly = { from: cam.position.clone().sub(controls.target), to, t: 0 };
+function camDist(c) {
+  const v = THREE.MathUtils.degToRad(cam.fov) / 2, h = Math.atan(Math.tan(v) * cam.aspect);
+  // seen from this angle the floor looks HX wide and HZ deep (top view: plain footprint)
+  const HX = 40 * c.fit, HZ = (c.top ? 24 : 24 * Math.cos(c.pol) + 10 * Math.sin(c.pol)) * c.fit;
+  return Math.max(HX / Math.tan(h), HZ / Math.tan(v)) * 1.08;
 }
+function camOffset(c) { const d = camDist(c); return new THREE.Vector3(Math.sin(c.pol) * Math.sin(c.az), Math.cos(c.pol), Math.sin(c.pol) * Math.cos(c.az)).multiplyScalar(d); }
+let camNow = null;
+function setCam(c, instant) {
+  camNow = c; const to = camOffset(c), tgt = new THREE.Vector3(c.tx, (view >= NF ? NF - 1 : view) * FH + 1, c.tz);
+  if (instant) { controls.target.copy(tgt); cam.position.copy(tgt).add(to); controls.update(); return; }
+  camFly = { from: cam.position.clone().sub(controls.target), to, t: 0, tFrom: controls.target.clone(), tTo: tgt };
+}
+addEventListener('resize', () => { if (camNow && !camFly) setTimeout(() => setCam(camNow, true), 50); });
 {
   const bar = document.createElement('div'); bar.id = 'camBar';
   bar.style.cssText = 'position:fixed;right:10px;bottom:12px;display:flex;gap:6px;z-index:6';
@@ -781,7 +792,7 @@ function setCam(c, instant) {
   bar.addEventListener('click', e => { const b = e.target.closest('[data-cam]'); if (b) setCam(CAMS[+b.dataset.cam]); });
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const n = +e.key; if (n >= 1 && n <= CAMS.length && !e.ctrlKey) setCam(CAMS[n - 1]); });
 }
-controls.target.set(-6, 0, 2); setCam(CAMS[0], true);
+setCam(CAMS[0], true);
 setView(0);
 fetchProcs(); setInterval(fetchProcs, 2000);
 setInterval(() => { // team meetings: each company has its own slot (changes daily); the whole team attends
@@ -940,7 +951,7 @@ renderer.setAnimationLoop(() => {
   signT += dt; if (signT > .1) { signT = 0; signTick(now); }
   fireAnim(t);
   hudT += dt; if (hudT > .5) { hudT = 0; renderHUD(); }
-  if (camFly) { camFly.t = Math.min(1, camFly.t + dt / .8); const e = camFly.t * camFly.t * (3 - 2 * camFly.t); const o = camFly.from.clone().lerp(camFly.to, e); o.setLength(camFly.from.length() + (camFly.to.length() - camFly.from.length()) * e); cam.position.copy(controls.target).add(o); if (camFly.t >= 1) camFly = null; }
+  if (camFly) { camFly.t = Math.min(1, camFly.t + dt / .8); const e = camFly.t * camFly.t * (3 - 2 * camFly.t); if (camFly.tTo) controls.target.lerpVectors(camFly.tFrom, camFly.tTo, e); const o = camFly.from.clone().lerp(camFly.to, e); o.setLength(camFly.from.length() + (camFly.to.length() - camFly.from.length()) * e); cam.position.copy(controls.target).add(o); if (camFly.t >= 1) camFly = null; }
   if (fly) {
     fly.t += dt; const off = cam.position.clone().sub(controls.target);
     controls.target.lerp(fly.tgt, Math.min(1, dt * 5)); cam.position.copy(controls.target).add(off);
@@ -1498,3 +1509,17 @@ $('cEmpLoad').oninput = e => {
   $('cEmpLoadV').textContent = v < 0 ? 'thật' : v + '%'; lastData && applyData(lastData);
 };
 window.__dev = { DEV, G, emps, ROOMS, addFake, rebuildAll };
+
+// header buttons light up while the panel they opened is showing; clicking the dark area around a modal closes it
+{
+  const shown = el => el && el.isConnected && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && (el.classList.contains('on') || !['statsP', 'perfP'].includes(el.id));
+  const panels = () => [$('staff'), $('statsP'), $('perfP'), ...document.querySelectorAll('.modal')].filter(Boolean);
+  const hdr = $('setBtn').parentElement;
+  hdr.addEventListener('click', e => { const b = e.target.closest('.btn, #wxPill'); if (!b) return;
+    const before = new Set(panels().filter(shown)); if (b._panel && before.has(b._panel)) { b._panel = null; return; }
+    setTimeout(() => { const now = panels().filter(shown), opened = now.find(p => !before.has(p)); if (opened) b._panel = opened; else if (b._panel && !shown(b._panel)) b._panel = null; }, 60); }, true);
+  $('staffBtn')._panel = $('staff'); $('setBtn')._panel = $('setM');
+  setInterval(() => { for (const b of hdr.querySelectorAll('.btn, #wxPill')) b.classList.toggle('lit', !!b._panel && shown(b._panel)); }, 200);
+  document.addEventListener('pointerdown', e => { const m = e.target.classList?.contains('modal') ? e.target : null; if (m && !m.classList.contains('askM') && m.id !== 'intro') m._downOut = true; }, true);
+  document.addEventListener('click', e => { const m = e.target.classList?.contains('modal') ? e.target : null; if (m && m._downOut) { m._downOut = false; m.style.display = 'none'; } });
+}

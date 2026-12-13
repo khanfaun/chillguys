@@ -278,6 +278,12 @@ export const ACT = {
   pet: { icon: '❤️', go: '🐾' }, walk: { icon: '🚶', go: '🚶' }, guard: { icon: '👮', go: '👮' },
   brew: { icon: '☕', go: '☕' }, print: { icon: '🖨️', go: '📄' }, wash: { icon: '🧼', go: '🧼' }, chat: { icon: '💬', go: '💬' },
 };
+const SPA = {
+  sauna: [['🥵', '💦', '♨️', '🧖'], ['Nóng quá trời', 'Thải độc thôi~', 'Ra mồ hôi rồi', 'Thêm nước vào đá đi', 'Đã ghê', '']],
+  massage: [['💆', '😌', '✨', '😴'], ['Mạnh tay chút nữa', 'Ui da… đã quá', 'Hết mỏi vai rồi', 'Cho ngủ luôn ở đây', '']],
+  toilet: [['📱', '🚽', '🎮'], ['Lướt Tiktok tí', 'Đợi chút…', '']],
+  wash: [['🧼', '💧'], ['Rửa tay sạch sẽ', '']],
+};
 const PHRASES = {
   crunch: ['Deadline dí quá!', 'Đang render…', 'Cứu tôi với 😭', 'Cố lên!!!', 'Còn 99%…', 'Không kịp mất!'],
   work: ['Code chạy rồi!', 'Văn phòng xịn ghê', 'Hôm nay ổn áp', 'Họp xong rồi làm', 'Tăng lương đi sếp'],
@@ -314,8 +320,17 @@ function actPose(p, act, t, o) {
     case 'yoga': { const ph = Math.floor(t / 6) % 3; if (ph === 0) { p.shx = [-3.1, -3.1]; } else if (ph === 1) { p.th = [0, -1.6]; p.kn = [0, 0]; p.shz = [1.4, 1.4]; p.y = 0; } else { sit(true); p.y = -.78; p.th = [-1.5, -1.5]; p.kn = [2.4, 2.4]; p.shx = [-.3, -.3]; p.eye = .15; } break; }
     case 'meeting': sit(); p.shx = [-.5, -.9 + s(t * 3.5) * .4]; p.el = [-.9, -.9]; p.shz = [.1, .2 + s(t * 2.5) * .3]; p.hy = s(t * 1.3) * .4; break;
     case 'sing': { p.shx = [-.3, -1.6]; p.el = [0, -1.6]; p.spineY = s(t * 2) * .2; p.x = s(t * 2) * .05; p.hx = -.15; const c = Math.max(0, s(t * 3)); p.shz = [c * .8, 0]; break; }
-    case 'sleep': case 'massage': p.lie = -Math.PI / 2; p.y = .22; p.eye = act === 'sleep' ? .05 : .3; p.shz = [.1, .1]; break;
-    case 'sauna': sit(); p.shx = [-.2, -.2]; p.el = [-.5, -.5]; p.spine = -.15; p.hx = -.2; p.eye = .3; break;
+    case 'sleep': p.lie = -Math.PI / 2; p.y = .22; p.eye = .05; p.shz = [.1, .1]; break;
+    case 'massage': {   // face down, body pressed in rhythm, arms dangling, now and then a happy wriggle
+      const k = Math.max(0, s(t * 5)), w = s(t * .35) > .9;
+      p.lie = -Math.PI / 2; p.y = .22 - k * .025; p.eye = .05; p.shx = [-3 + s(t * 1.1) * .1, -3 - s(t * 1.1) * .1]; p.el = [-.4, -.4]; p.shz = [.25, .25];
+      p.spineY = w ? s(t * 9) * .12 : 0; p.th = [s(t * .7) * .1, -s(t * .7) * .1]; p.kn = w ? [.6 + s(t * 6) * .5, .6 - s(t * 6) * .5] : [.1, .1]; break; }
+    case 'sauna': {   // three moves in turn: fan the face, wipe the brow, lean back with arms up
+      sit(); const ph = Math.floor(t / 5 + (o.seed || 0)) % 3; p.eye = .3; p.spine = -.15; p.hx = -.2;
+      if (ph === 0) { p.shx = [-.2, -1.6]; p.el = [-.5, -1.4 + s(t * 14) * .25]; p.shz = [0, -.3 + s(t * 14) * .15]; }
+      else if (ph === 1) { p.shx = [-.2, -2.2]; p.el = [-.5, -1.9]; p.shz = [0, .3 + s(t * 3) * .35]; p.hx = .1; }
+      else { p.shx = [-2.9, -2.9]; p.el = [-.6, -.6]; p.spine = -.3; p.hx = -.4; p.eye = .05; }
+      break; }
     case 'petplay': case 'pet': { p.th = [-1.6, -.4]; p.kn = [2.2, 1.9]; p.y = -.42; p.spine = .4; p.shx = [-.8, -1 + s(t * 4) * .3]; p.el = [-.2, -.2]; break; }
     case 'toilet': sit(); p.hx = .3; p.shx = [-.4, -.4]; p.el = [-1.2, -1.2]; break;
     case 'water': case 'vend': p.shx = [-.2, -.7 + s(t * .8) * .25]; p.el = [0, -1.8]; break;
@@ -333,11 +348,13 @@ function walkPose(p, t, f) {
   p.th = [q * .55, -q * .55]; p.kn = [Math.max(0, -q) * .9 + .1, Math.max(0, q) * .9 + .1]; p.shx = [-q * .5, q * .5]; p.el = [-.3, -.3]; p.y = Math.abs(q) * .03; p.spine = .03;
 }
 function propFor(act) {
-  return { brew: 'cup', print: 'paper', coffee: 'cup', water: 'cup', vend: 'can', eat: 'chop', read: 'book', console: 'pad', sing: 'mic', lift: 'dumb', movie: 'pop', wait: 'phone', mop: 'mop', guard: 'radio' }[act] || null;
+  return { sauna: 'fan', toilet: 'phone', brew: 'cup', print: 'paper', coffee: 'cup', water: 'cup', vend: 'can', eat: 'chop', read: 'book', console: 'pad', sing: 'mic', lift: 'dumb', movie: 'pop', wait: 'phone', mop: 'mop', guard: 'radio' }[act] || null;
 }
 function setProp(hand, kind) {
   hand.clear(); if (!kind) return;
   if (kind === 'cup') { CY(hand, .04, .1, '#fff', 0, -.04, .02, { seg: 8, cs: false }); CY(hand, .036, .01, '#5b3a1e', 0, .06, .02, { seg: 8, cs: false }); }
+  if (kind === 'fan') { B(hand, .2, .14, .01, pick(['#e63946', '#ffd166', '#2a9d8f']), 0, .04, .08, 0, { cs: false }); B(hand, .02, .1, .01, '#8b5e3c', 0, -.04, .04, 0, { cs: false }); }
+  if (kind === 'phone') B(hand, .07, .13, .012, '#222', 0, 0, .05, 0, { cs: false });
   if (kind === 'can') CY(hand, .035, .11, '#e63946', 0, -.04, .02, { seg: 8, cs: false });
   if (kind === 'chop') { B(hand, .01, .01, .22, '#c49a6c', .015, 0, .08, 0, { cs: false }); B(hand, .01, .01, .22, '#c49a6c', -.015, 0, .08, 0, { cs: false }); }
   if (kind === 'book') B(hand, .22, .16, .03, pick(['#e63946', '#457b9d', '#2a9d8f']), -.1, 0, .06, 0, { cs: false });
@@ -515,7 +532,7 @@ export class Employee extends Person {
     if (this.chain) { const s2 = this.nearest(this.chain); this.chain = null; if (s2) { this.goSpot(s2); this.walkAct = false; this.say(ACT[s2.act].go); this.actUntil = now + (s2.act === 'wash' ? rnd(4000, 6000) : rnd(25000, 50000)); return; } }
     const h = Math.floor(hourNow()), lunch = (h >= 11 && h < 13) || (h >= 18 && h < 19), late = h >= 23 || h < 6;
     const free = spots.filter(s => s.kind !== 'desk' && s.kind !== 'meet' && s.kind !== 'npc' && s.kind !== 'wash' && !s.owner && !s.dead && s !== this.spot && bstate.floorsOpen > s.f);
-    const w = s => ({ eat: lunch ? 8 : .7, sleep: late ? 4 : .35, toilet: .5, massage: .8, sauna: .9, water: .6, vend: .6 }[s.act] ?? 1.2);
+    const w = s => ({ eat: lunch ? 8 : .7, sleep: late ? 4 : .35, toilet: .5, massage: 2.4, sauna: 2.4, water: .6, vend: .6 }[s.act] ?? 1.2);
     const opts = free.map(s => [s, w(s)]);
     opts.push(['walk', .25], ['chat', Math.max(3, free.length * .15)]);
     const pet = env.pets.find(p => !p.petBy && p.f < bstate.floorsOpen); if (pet) opts.push([pet, 1.2]);
@@ -538,7 +555,7 @@ export class Employee extends Person {
     } else {
       this.goSpot(pickd); this.walkAct = false; this.say(ACT[pickd.act]?.go || '🙂', Math.random() < .25 ? pick(PHRASES.idle) : '');
       const A = pickd.act; if (A === 'toilet') this.bladder = 0; this.actUntil = now + (A === 'toilet' ? rnd(8000, 12000) : A === 'brew' ? rnd(6000, 9000) : A === 'print' || A === 'water' || A === 'vend' ? rnd(5000, 8000) : rnd(25000, 60000));
-      this.chain = A === 'toilet' ? ['wash'] : A === 'brew' ? ['coffee'] : A === 'vend' ? ['bench', 'wait'] : null;
+      this.chain = A === 'toilet' ? ['wash'] : A === 'brew' ? ['coffee'] : A === 'vend' ? ['bench', 'wait'] : A === 'sauna' && Math.random() < .5 ? ['massage'] : A === 'massage' && Math.random() < .5 ? ['water', 'vend'] : null;
     }
   }
   tick(dt, now, env) {
@@ -585,7 +602,7 @@ export class Employee extends Person {
     }
     if (this.petTarget && (this.mode !== 'idle' || now > this.actUntil)) { this.petTarget.petBy = null; this.petTarget = null; }
     if (act === 'sleep' || (act === 'read' && this.load < .02 && now - this.modeSince > 60000)) opt.sleepy = true;
-    opt.stool = this.spot?.stool;
+    opt.stool = this.spot?.stool; opt.seed = this.seedN ??= Math.floor(Math.random() * 3);
     this.animate(dt, act, walking, riding, { ...opt, fast: crunch });
     // bubbles
     if (riding && !this.bubbleUntil) this.say('🛗', '', 2);
@@ -595,6 +612,7 @@ export class Employee extends Person {
         if (crunch) this.say(pick(['😫', '🔥', '💦', '⏰']), Math.random() < .5 ? pick(PHRASES.crunch) : '', 4);
         else if (env.hot) this.say('🥵', pick(PHRASES.hot)); else this.say(pick(['💡', '💰', '📈', '✅', '🙂']), Math.random() < .3 ? pick(PHRASES.work) : '', 3);
       } else if (act === 'chat') this.say(pick(['💬', '😂', '👍', '🤔', '😄', '🙌', '😮']), Math.random() < .3 ? pick(['Haha thật á?', 'Chuẩn luôn!', 'Trời ơi 😂', 'Tối nay đi ăn không?', 'Sếp tới kìa!', 'Deadline sao rồi?']) : '', 3);
+      else if (SPA[act] && Math.random() < .7) this.say(pick(SPA[act][0]), pick(SPA[act][1]), 3.5);
       else if (act) this.say(ACT[act]?.icon || '🙂', act === 'pet' ? '' : Math.random() < .2 ? pick(PHRASES.idle) : '', 3);
     }
     if (crunch && act === 'desk' && !this.bubbleUntil && Math.random() < dt * .5) this.say(pick(['😫', '🔥', '💦']), '', 2);
