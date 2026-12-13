@@ -12,7 +12,7 @@ function driveChar(C, M) {   // copy our procedural rig angles onto the Kenney b
   set('arm-left', P.sh[0].rotation.x + P.el[0].rotation.x * .5, 0, P.sh[0].rotation.z); set('arm-right', P.sh[1].rotation.x + P.el[1].rotation.x * .5, 0, P.sh[1].rotation.z);
 }
 import { FH, ROOMS, spots, coreRooms, floors, DEPTS, state as bstate, ENT_X, EX, EZ, Z0, Z1, CW, X1, K, corrPoint } from './building.js';
-import { navPath, isFree } from './nav.js';
+import { navPath, isFree, wallHit, inWall } from './nav.js';
 import { iconURL } from './procs.js';
 
 export const people = new Set();
@@ -218,6 +218,9 @@ class Walker {
   constructor() { this.path = []; this.f = 0; this.t = Math.random() * 100; this.spot = null; this.outside = true; this.seated = false; }
   where() { return this.outside ? { outside: true } : this.spot && this.seated ? { spot: this.spot } : this.spot && !this.path.length ? { spot: this.spot } : { f: this.f, x: this.g.position.x, z: this.g.position.z }; }
   goSpot(s) {
+    if (s && !s._wallOk) { s._wallOk = true;
+      if (wallHit(s.f, s.ax, s.az, s.x, s.z) || inWall(s.f, s.ax, s.az)) { const fx = 2 * s.x - s.ax, fz = 2 * s.z - s.az;
+        if (!wallHit(s.f, fx, fz, s.x, s.z) && !inWall(s.f, fx, fz)) { s.ax = fx; s.az = fz; } else { s.dead = true; s.owner = null; return this.goPoint(s.f, s.x, s.z); } } }
     const from = this.where();
     if (this.spot && this.spot !== s && this.spot.owner === this && !this.spot.keepOwner) this.spot.owner = null;
     if (s) s.owner = this;
@@ -249,6 +252,14 @@ class Walker {
         if (d <= sp) { g.position.x = wp.x; g.position.z = wp.z; this.path.shift(); this.f = wp.f; if (wp.out) { this.waitBus = true; this.path = []; } else if (wp.board) this.gone = true; else if (wp.snack && this.snack) { this.snack.phase = 'buy'; this.snack.until = this.t + rnd(5, 9); } }
         else {
           const nx = g.position.x + dx / d * sp, nz = g.position.z + dz / d * sp;
+          if (!wp.ride && wallHit(wp.f, g.position.x, g.position.z, nx, nz) && !inWall(wp.f, g.position.x, g.position.z)) {
+            const lastLeg = (() => { let j = 0; while (j + 1 < this.path.length && this.path[j + 1].f === wp.f && !this.path[j + 1].ride && !this.path[j].end && !this.path[j].out && !this.path[j].board) j++; return j; })();
+            const goal = this.path[lastLeg], leg = (!this._wallT || this.t > this._wallT) ? navPath(wp.f, g.position.x, g.position.z, goal.x, goal.z) : [];
+            this._wallT = this.t + .5;
+            if (leg.length && !wallHit(wp.f, g.position.x, g.position.z, leg[0].x, leg[0].z)) { const L2 = leg.map(q => ({ x: q.x, z: q.z, f: wp.f })); Object.assign(L2[L2.length - 1], goal, { x: L2[L2.length - 1].x, z: L2[L2.length - 1].z }); this.path.splice(0, lastLeg + 1, ...L2); }
+            else { this.path = []; if (this.spot && this.spot.owner === this) this.spot.owner = null; this.spot = null; this.seated = false; this.actUntil = 0; }
+            return { walking: false, riding: false };
+          }
           if (!this._replanT || this.t > this._replanT) {
             const lastLeg = (() => { let j = 0; while (j + 1 < this.path.length && this.path[j + 1].f === wp.f && !this.path[j + 1].ride && !this.path[j].end && !this.path[j].out && !this.path[j].board) j++; return j; })();
             const goal = this.path[lastLeg], nearGoal = Math.hypot(goal.x - nx, goal.z - nz) < 1.3;

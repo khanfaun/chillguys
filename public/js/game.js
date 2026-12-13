@@ -125,6 +125,17 @@ function showCard(r) {
   const cost = upgradeCost(r);
   const SZ = r.type === 'office' ? ['', '🟢 Nhỏ', '🔵 Vừa', '🟣 Lớn'][r.tier] : '';
   let lease = '';
+  if (r.type === 'hq') {
+    const ls = Object.values(G.leases).filter(l => l && !l.hq), inc = ls.reduce((a, l) => a + (l.price || 0), 0), cos = new Set(ls.map(l => l.co)).size;
+    const offices = ROOMS.filter(q => q.type === 'office' && q.level && q.f < bstate.floorsOpen).length, amen = ROOMS.filter(q => q.level && !['office', 'hq', 'lobby', 'restroom', 'hall'].includes(q.type)).length;
+    lease = `<div class="lease"><div class="ttl">🏛️ <b>Chill Corp</b> <span style="color:#d4a24c">👑 Chủ tòa nhà</span></div>
+      <div class="kv"><span>🏢 Tầng đã mở</span><b>${bstate.floorsOpen}/4</b></div>
+      <div class="kv"><span>💼 Văn phòng cho thuê</span><b>${ls.length}/${offices} phòng</b></div>
+      <div class="kv"><span>🤝 Công ty đang thuê</span><b>${cos}</b></div>
+      <div class="kv"><span>💵 Tổng tiền thuê</span><b style="color:#4ade80">$${fmt(inc)}/ph</b></div>
+      <div class="kv"><span>🎡 Phòng tiện ích</span><b>${amen}</b></div>
+      <div class="kv"><span>💰 Quỹ hiện có</span><b>$${fmt(G.money)}</b></div></div>`;
+  }
   if (r.type === 'office' && r.level) {
     const L = G.leases[r.id], c = L && COS.get(L.co);
     if (L) lease = `<div class="lease"><div class="ttl">${logoHTML(L.co)} <b>${c?.name || L.co}</b> <span class="stars">${starsHTML(c?.stars)}</span></div>
@@ -175,12 +186,11 @@ const isOwner = k => OWNER_KEYS.has(k);
 const HQ = ROOMS.find(r => r.type === 'hq');
 function ownerTick() {
   if (!HQ) return;
-  const me = [...COS.keys()].find(isOwner);
+  const me = [...COS.keys()].find(isOwner) || 'chillcorp';   // the tower always belongs to Chill Corp, even before its process is seen
   for (const id in G.leases) { const L = G.leases[id]; if (L && isOwner(L.co) && id !== HQ.id) { delete G.leases[id]; const r = ROOMS.find(q => q.id === id); if (r) drawSign(r); } }
   for (const id in G.leases) if (!ROOMS.some(r => r.id === id)) delete G.leases[id];   // rooms merged into the HQ
   const L = G.leases[HQ.id];
   if (me && (!L || L.co !== me)) { G.leases[HQ.id] = { co: me, price: 0, start: dayNow(), end: 0, hq: true }; drawSign(HQ); assignDesks(); }
-  if (!me && L) { delete G.leases[HQ.id]; drawSign(HQ); }
 }
 const leasesOf = co => ROOMS.filter(r => G.leases[r.id]?.co === co);
 const vacantOffices = () => ROOMS.filter(r => r.type === 'office' && r.level > 0 && r.f < bstate.floorsOpen && !G.leases[r.id]);
@@ -204,7 +214,7 @@ const signs = new Map();
 function drawSign(r) {
   const L = G.leases[r.id]; let sp = signs.get(r.id);
   if (!L) { if (sp) { scene.remove(sp); sp.material.map.dispose(); signs.delete(r.id); } return; }
-  const c = COS.get(L.co), name = c?.name || L.co, col = coColor(L.co);
+  const c = COS.get(L.co), name = L.hq ? 'Chill Corp' : c?.name || L.co, col = L.hq ? '#d4a24c' : coColor(L.co);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 150; const x = cv.getContext('2d');
   const HQS = !!L.hq;
   x.fillStyle = HQS ? '#1f2a44f2' : '#ffffffee'; x.beginPath(); x.roundRect(4, 4, 504, 142, 30); x.fill(); x.lineWidth = 8; x.strokeStyle = HQS ? '#d4a24c' : col; x.stroke();
@@ -756,8 +766,12 @@ renderer.domElement.addEventListener('pointerup', ev => {
   mouse.set(ev.clientX / innerWidth * 2 - 1, -ev.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, cam);
   const pp = ray.intersectObjects(pickables.filter(isVisible), false)[0];
   if (pp && !pp.object.userData.person.role) return;
-  const hits = ray.intersectObjects(pickMeshes.filter(isVisible), false).filter(h => view === NF ? false : h.object.userData.room.f === view);
-  showCard(hits[0]?.object.userData.room || null);
+  // pick by where the ray meets the floor being viewed (exact for every floor and camera angle)
+  let hitRoom = null;
+  if (view !== NF) { const y = view * FH + .05, d = ray.ray.direction, o = ray.ray.origin;
+    if (Math.abs(d.y) > 1e-4) { const t = (y - o.y) / d.y; if (t > 0) { const x = o.x + d.x * t, z = o.z + d.z * t;
+      hitRoom = ROOMS.find(r => r.f === view && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) || null; } } }
+  showCard(hitRoom);
 });
 
 // ---------------- loop ----------------

@@ -25,7 +25,7 @@ export function boxesOf(group, floorY) {
   });
   return out;
 }
-export function navSet(f, key, boxes) { const F = floors[f]; if (!F) return; F.sources.set(key, boxes); F.dirty = true; }
+export function navSet(f, key, boxes) { const F = floors[f]; if (!F) return; F.sources.set(key, boxes); F.dirty = true; F.wallsFor = null; }
 
 function rebuild(F) {
   const g = F.grid; g.fill(0);
@@ -62,7 +62,7 @@ export function navPath(f, x0, z0, x1, z1) {
   const g = F.grid, N = NX * NZ;
   if (G.length !== N) { G = new Float32Array(N); Fs = new Float32Array(N); P = new Int32Array(N); C = new Uint8Array(N); }
   const [si, sj] = nearestFree(g, ci(x0), cj(z0)), [ti, tj] = nearestFree(g, ci(x1), cj(z1));
-  if (los(g, cx(si), cz(sj), cx(ti), cz(tj)) && !g[sj * NX + si]) return [{ x: x1, z: z1 }];
+  if (los(g, cx(si), cz(sj), cx(ti), cz(tj)) && !g[sj * NX + si] && !wallHit(f, x0, z0, x1, z1)) return [{ x: x1, z: z1 }];
   G.fill(1e9); C.fill(0);
   const s = sj * NX + si, t = tj * NX + ti, heap = [s];
   const h = k => { const dx = Math.abs(k % NX - ti), dz = Math.abs(((k / NX) | 0) - tj); return Math.max(dx, dz) + .414 * Math.min(dx, dz); };
@@ -90,8 +90,35 @@ export function navPath(f, x0, z0, x1, z1) {
   // string pulling
   const out = []; let ax = x0, az = z0, last = 0;
   for (let i = 1; i < raw.length; i++) if (!los(g, ax, az, raw[i][0], raw[i][1])) { const [px, pz] = raw[i - 1]; out.push({ x: px, z: pz }); ax = px; az = pz; }
+  { const lx = out.length ? out[out.length - 1].x : x0, lz = out.length ? out[out.length - 1].z : z0;
+    if (wallHit(f, lx, lz, x1, z1)) { const ex = cx(end % NX), ez = cz((end / NX) | 0); if (!wallHit(f, lx, lz, ex, ez)) { x1 = ex; z1 = ez; } } }
   out.push({ x: x1, z: z1 });
   return out;
 }
 export function isFree(f, x, z) { const F = floors[f]; if (!F) return true; if (F.dirty) rebuild(F); return !F.grid[cj(z) * NX + ci(x)]; }
 export const _navFloors = floors;
+// ---- exact wall test: building walls (not furniture) as boxes; a walk segment may never cross one ----
+const WALL_KEYS = ['tall', 'st', 'ent'];
+function wallBoxes(F) {
+  if (F.wallsFor !== F.sources) { F.walls = []; for (const k of WALL_KEYS) for (const b of F.sources.get(k) || []) if (Math.min(b[2] - b[0], b[3] - b[1]) < 1.2) F.walls.push(b); F.wallsFor = F.sources; F.wallsN = F.sources.size; }
+  if (F.wallsN !== F.sources.size) { F.wallsFor = null; return wallBoxes(F); }
+  return F.walls;
+}
+const segBox = (x0, z0, x1, z1, b, e) => {   // slab test, box shrunk by e
+  let t0 = 0, t1 = 1; const dx = x1 - x0, dz = z1 - z0;
+  for (const [p, d, lo, hi] of [[x0, dx, b[0] + e, b[2] - e], [z0, dz, b[1] + e, b[3] - e]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }
+    let a = (lo - p) / d, c = (hi - p) / d; if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return false;
+  }
+  return true;
+};
+/** true if walking straight from (x0,z0) to (x1,z1) on floor f passes through a building wall */
+export function wallHit(f, x0, z0, x1, z1) {
+  const F = floors[f]; if (!F) return false;
+  const mnx = Math.min(x0, x1), mxx = Math.max(x0, x1), mnz = Math.min(z0, z1), mxz = Math.max(z0, z1);
+  for (const b of wallBoxes(F)) { if (b[0] > mxx || b[2] < mnx || b[1] > mxz || b[3] < mnz) continue; if (segBox(x0, z0, x1, z1, b, .01)) return true; }
+  return false;
+}
+export function inWall(f, x, z) { const F = floors[f]; if (!F) return false; for (const b of wallBoxes(F)) if (x > b[0] && x < b[2] && z > b[1] && z < b[3]) return true; return false; }
+

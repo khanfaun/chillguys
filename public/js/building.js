@@ -386,68 +386,73 @@ const B_ = {
   },
   // the owner's penthouse: staff pods in the middle, lounge + bar by the door, glass-walled CEO suite with a logo wall on the right
   hq(g, r, L, add) {
-    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, BZ = -D2 + .45, GOLD = '#d4a24c', NAVY = '#1f2a44';
-    const gold = { m: { metalness: .8, roughness: .3 } };
-    // red carpet runner from the door into the room, gold trim along the back wall
-    B(g, 2 * W2 - 9, .02, 1.6, '#7a1f2b', 1.5, .01, D2 - 2.2, 0, { cs: false }); B(g, 2 * W2 - 9, .025, .08, GOLD, 1.5, .01, D2 - 3, 0, { cs: false }); B(g, 2 * W2 - 9, .025, .08, GOLD, 1.5, .01, D2 - 1.4, 0, { cs: false });
-    B(g, 2 * W2 - .4, .08, .06, GOLD, 0, 2.35, -D2 + .1, 0, { cs: false, ...gold }); B(g, 2 * W2 - .4, .08, .06, GOLD, 0, .1, -D2 + .1, 0, { cs: false, ...gold });
-    // --- left: reception + lounge + bar (lane by the door stays clear) ---
-    const LX = -W2 + 5;
-    B(g, 3.2, 1.05, .9, NAVY, LX + 1, 0, -1.2); B(g, 3.3, .06, 1, GOLD, LX + 1, 1.05, -1.2, 0, gold);   // reception desk
-    chair(g, LX + 1, -2.3, 0, '#3b2418'); add(LX + 1, -2.3, 0, 'desk', { kind: 'desk', back: .85 });
-    lounge(g, add, LX - .2, 3.6, Math.PI, 'lounge', '#7a1f2b', 3); lounge(g, add, LX + 3.2, 2, -Math.PI / 2, 'lounge', '#7a1f2b', 2);
-    CY(g, .7, .42, '#3b2418', LX + 1.2, 0, 2.1, { seg: 20 }); CY(g, .72, .04, GOLD, LX + 1.2, .42, 2.1, { seg: 20, ...gold });
-    for (let i = 0; i < 6; i++) { B(g, .9, 1.1, .6, '#3b2418', LX - 2.2 + i * 1, 0, BZ); B(g, .95, .05, .65, '#f3efe6', LX - 2.2 + i * 1, 1.1, BZ, 0, { cs: false }); }   // bar
-    for (let i = 0; i < 5; i++) CY(g, .05, .3, pick(['#7a1f2b', '#2a9d8f', '#d4a24c', '#e9ecef']), LX - 2 + i * 1.1, 1.15, BZ - .1, { seg: 8, cs: false });
-    for (let i = 0; i < 3; i++) { stool(g, LX - 1.6 + i * 1.6, BZ + 1.1, '#7a1f2b', .7); add(LX - 1.6 + i * 1.6, BZ + 1.1, Math.PI, 'brew', { kind: 'leisure', back: -.7, stand: true }); }
-    bigPlant(g, -W2 + .8, -D2 + .8); bigPlant(g, LX + 4.4, -D2 + .8);
-    // --- middle: Chill Corp's own staff, premium pods ---
-    const x0 = LX + 6.2, x1 = 4;
-    for (let px = x0 + 2.3; px < x1 - 1.5; px += 5) for (const pz of [-3.2, 1.6]) {
-      rug(g, px, pz, 4.6, 3.9, '#2c3e66'); B(g, 3.4, .45, .06, '#3b2418', px, .74, pz, 0); B(g, 3.4, .04, .1, GOLD, px, 1.19, pz, 0, { cs: false, ...gold });
+    // three zones left→right: lounge (TV + bar) | staff pods | CEO suite behind glass. An aquarium divides lounge and pods.
+    const W2 = r.W / 2 / K, D2 = r.D / 2 / K, GOLD = '#d4a24c', NAVY = '#1f2a44', WOOD = '#3b2418', gold = { m: { metalness: .8, roughness: .3 } };
+    const T1 = -W2 / 3, T2 = W2 / 3;
+    const dlx = (() => { const dx = (r.innerX ?? r.cx) - r.cx, dz = (r.innerZ ?? r.cz) - r.cz, c = Math.cos(r.rot), sn = Math.sin(r.rot); return (dx * c - dz * sn) / K; })();
+    // red carpet from the door to the middle of the room
+    B(g, 1.8, .02, D2 - 1, '#7a1f2b', dlx, .01, D2 / 2 + .5, 0, { cs: false }); for (const sx of [-.95, .95]) B(g, .1, .03, D2 - 1, GOLD, dlx + sx, .01, D2 / 2 + .5, 0, { cs: false });
+    B(g, 2 * W2 - .4, .08, .06, GOLD, 0, 2.35, -D2 + .1, 0, { cs: false, ...gold });
+    // ---------- lounge ----------
+    const LC = (-W2 + T1) / 2;
+    rug(g, -W2 + 3.6, 0, 6, 6.4, '#5b2333'); B(g, 5.6, .03, 6, '#7a1f2b', -W2 + 3.6, .01, 0, 0, { cs: false });
+    B(g, .55, .5, 4, WOOD, -W2 + .45, 0, 0); B(g, .14, 1.7, 3.6, '#111', -W2 + .3, .75, 0);   // media console + big TV
+    const tv = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.55), new THREE.MeshBasicMaterial({ map: textTex('🎬 Chill TV', { color: '#fff', bg: '#1d3557', w: 512, h: 240, font: 'bold 64px Segoe UI' }) }));
+    tv.rotation.y = Math.PI / 2; tv.position.set(-W2 + .38, 1.6, 0); tv.userData.dyn = true; g.add(tv);
+    r.anim.push(t => tv.material.color.setHSL((t * .03) % 1, .35, .85));
+    for (const sz of [-2, 2]) { B(g, .3, .9, .3, '#222', -W2 + .45, .5, sz * 1.15); }   // speakers
+    lounge(g, add, -W2 + 5.8, 0, -Math.PI / 2, 'lounge', '#7a1f2b', 3);
+    lounge(g, add, -W2 + 3.4, -2.8, 0, 'lounge', '#34497a', 2); lounge(g, add, -W2 + 3.4, 2.8, Math.PI, 'lounge', '#34497a', 2);
+    CY(g, .75, .4, WOOD, -W2 + 3.4, 0, 0, { seg: 24 }); CY(g, .78, .04, GOLD, -W2 + 3.4, .4, 0, { seg: 24, ...gold }); SP(g, .15, '#e9c46a', -W2 + 3.4, .55, 0, { seg: 10 });
+    // bar on the back wall
+    const BL = Math.min(6, T1 + W2 - 2);
+    B(g, BL, 1.1, .65, WOOD, LC, 0, -D2 + .55); B(g, BL + .1, .05, .7, '#f3efe6', LC, 1.1, -D2 + .55, 0, { cs: false }); B(g, BL, .06, .04, GOLD, LC, .8, -D2 + .89, 0, { cs: false, ...gold });
+    B(g, BL, 1.2, .3, WOOD, LC, 1.4, -D2 + .2); for (let i = 0; i < 9; i++) CY(g, .05, .3, pick(['#7a1f2b', '#2a9d8f', '#d4a24c', '#e9ecef', '#5b8e7d']), LC - BL / 2 + .4 + i * (BL - .8) / 8, 1.55, -D2 + .22, { seg: 8, cs: false });
+    for (let i = 0; i < 4; i++) { const x = LC - BL / 2 + .8 + i * (BL - 1.6) / 3; stool(g, x, -D2 + 1.5, '#7a1f2b', .7); add(x, -D2 + 1.5, Math.PI, 'brew', { kind: 'leisure', back: -.7, stand: true }); }
+    bigPlant(g, -W2 + .8, -D2 + .8); bigPlant(g, -W2 + .8, D2 - .8); plant(g, T1 - .8, D2 - .8, 1.2);
+    lampLight(g, -W2 + 6.6, -2.4, 1.7); lampLight(g, -W2 + 6.6, 2.4, 1.7);
+    // ---------- aquarium divider ----------
+    { const AL = Math.min(6, 2 * D2 - 8); B(g, .9, .5, AL + .2, WOOD, T1, 0, 0); B(g, .95, .06, AL + .25, GOLD, T1, 1.92, 0, 0, gold);
+      const tank = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#2b8fd6', transparent: true, opacity: .7, depthWrite: false })); tank.scale.set(.8, 1.4, AL); tank.position.set(T1, .5, 0); tank.userData.dyn = true; g.add(tank);
+      B(g, .7, .1, AL - .2, '#e9d8a6', T1, .52, 0, 0, { cs: false }); for (let k = 0; k < 5; k++) { const pz = -AL / 2 + .6 + k * (AL - 1.2) / 4; CY(g, .05, .5 + (k % 2) * .3, '#2d6a4f', T1 + (k % 2 ? .15 : -.15), .6, pz, { seg: 6, cs: false }); }
+      const fish = new THREE.Group(); fish.position.set(T1, 1.2, 0); fish.userData.dyn = true; g.add(fish);
+      for (let i = 0; i < 9; i++) { const f = new THREE.Mesh(geo('sp6', () => new THREE.SphereGeometry(1, 6, 4)), new THREE.MeshBasicMaterial({ color: pick(['#ff9f1c', '#ffd166', '#ef476f', '#06d6a0', '#118ab2']) })); f.scale.set(.06, .09, .16); f.userData.k = i; fish.add(f); }
+      r.anim.push(t => fish.children.forEach(f => { const k = f.userData.k, ph = t * .35 + k * .7; f.position.set(Math.sin(t * .8 + k) * .22, Math.sin(t * .9 + k) * .35, Math.sin(ph) * (AL / 2 - .4)); f.rotation.y = Math.cos(ph) > 0 ? 0 : Math.PI; }));
+      r.anim.push(t => tank.material.color.setHSL(.57 + Math.sin(t * .3) * .02, .65, .48)); }
+    // ---------- staff pods ----------
+    for (const px of [T1 / 2 + .4, T2 / 2 - .4]) for (const pz of [-D2 + 3.6, -.4]) {
+      rug(g, px, pz, 4.6, 3.9, '#2c3e66'); B(g, 3.4, .45, .06, WOOD, px, .74, pz, 0); B(g, 3.4, .04, .1, GOLD, px, 1.19, pz, 0, { cs: false, ...gold });
       for (const sx of [-.86, .86]) { deskUnit(g, r, px + sx, pz, 1, 3, '#8fb8d8', add); deskUnit(g, r, px + sx, pz, -1, 3, '#8fb8d8', add); }
     }
-    // --- right: CEO suite behind a glass wall ---
-    const GX = x1 + .6, CX = (GX + W2) / 2;
+    for (const x of [T1 + 1.2, T2 - 1.2]) bigPlant(g, x, D2 - .9);
+    // ---------- CEO suite ----------
+    const CX = (T2 + W2) / 2, SW = W2 - T2;
     const glass = new THREE.MeshStandardMaterial({ color: '#a8dcf5', roughness: .05, metalness: .1, transparent: true, opacity: .28 });
-    for (const [z0, z1] of [[-D2 + .2, D2 - 3.6]]) { const gw = new THREE.Mesh(BOXGEO(), glass); gw.scale.set(.06, 2.4, z1 - z0); gw.position.set(GX, 0, (z0 + z1) / 2); gw.userData.dyn = true; g.add(gw);
-      B(g, .1, .06, z1 - z0, GOLD, GX, 2.4, (z0 + z1) / 2, 0, gold); B(g, .1, .06, z1 - z0, GOLD, GX, 0, (z0 + z1) / 2, 0, gold); }
-    // logo wall
-    B(g, 7, 2.2, .12, NAVY, CX, .15, -D2 + .14);
-    const logo = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), new THREE.MeshBasicMaterial({ map: textTex('🏛️ Chill Corp', { color: '#ffd77a', w: 1024, h: 220, font: 'bold 150px Segoe UI' }), transparent: true }));
-    logo.position.set(CX, 1.35, -D2 + .22); logo.userData.dyn = true; g.add(logo);
-    const glow = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#ffd77a' })); glow.scale.set(6.6, .05, .05); glow.position.set(CX, .45, -D2 + .25); glow.userData.dyn = true; g.add(glow);
+    { const z0 = -D2 + .2, z1 = D2 - 3.2, gw = new THREE.Mesh(BOXGEO(), glass); gw.scale.set(.06, 2.4, z1 - z0); gw.position.set(T2, 0, (z0 + z1) / 2); gw.userData.dyn = true; g.add(gw);
+      B(g, .1, .06, z1 - z0, GOLD, T2, 2.4, (z0 + z1) / 2, 0, gold); B(g, .12, .08, z1 - z0, GOLD, T2, 0, (z0 + z1) / 2, 0, gold); CY(g, .12, 2.5, GOLD, T2, 0, z1, { seg: 10, ...gold }); }
+    B(g, SW - .6, .02, 2 * D2 - .8, GOLD, CX, .008, 0, 0, { cs: false }); B(g, SW - 1, .025, 2 * D2 - 1.2, '#34497a', CX, .01, 0, 0, { cs: false });
+    B(g, Math.min(7, SW - 2), 2.2, .12, NAVY, CX, .15, -D2 + .14);
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(6, SW - 2.6), 1.2), new THREE.MeshBasicMaterial({ map: textTex('🏛️ Chill Corp', { color: '#ffd77a', w: 1024, h: 220, font: 'bold 150px Segoe UI' }), transparent: true }));
+    logo.position.set(CX, 1.4, -D2 + .22); logo.userData.dyn = true; g.add(logo);
+    const glow = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#ffd77a' })); glow.scale.set(Math.min(6.4, SW - 2.4), .05, .05); glow.position.set(CX, .55, -D2 + .25); glow.userData.dyn = true; g.add(glow);
     r.anim.push(t => glow.material.color.setHSL(.11, .9, .55 + Math.sin(t * 1.5) * .12));
-    for (const sx of [-4.3, 4.3]) shelf(g, CX + sx, BZ + .1, 0, 1.6, 2.1, '#3b2418');
-    // CEO desk: big wooden desk, three monitors, leather chair, facing the room
-    const DZ = -2.6;
-    B(g, 3.2, .08, 1.3, '#3b2418', CX, .74, DZ); B(g, 3.1, .74, .12, '#2a180f', CX, 0, DZ - .55); for (const sx of [-1.5, 1.5]) B(g, .12, .74, 1.2, '#2a180f', CX + sx, 0, DZ);
+    for (const sx of [-1, 1]) shelf(g, CX + sx * (Math.min(7, SW - 2) / 2 + .9), -D2 + .45, 0, 1.4, 2.1, WOOD);
+    const DZ = -D2 + 3.4;   // CEO desk faces the room
+    B(g, 3.2, .08, 1.3, WOOD, CX, .74, DZ); B(g, 3.1, .74, .12, '#2a180f', CX, 0, DZ + .55); for (const sx of [-1.5, 1.5]) B(g, .12, .74, 1.2, '#2a180f', CX + sx, 0, DZ);
     B(g, 3.25, .03, 1.35, GOLD, CX, .82, DZ, 0, { cs: false, ...gold });
     const scr = [];
     for (const mx of [-.62, 0, .62]) { B(g, .58, .38, .04, '#111', CX + mx, .95, DZ - .35, mx * -.5); scr.push(screenPlane(g, .52, .32, CX + mx, 1.13, DZ - .32, mx * -.5, '#1b2740')); }
-    CY(g, .1, .25, GOLD, CX + 1.25, .82, DZ + .3, { seg: 12, ...gold }); SP(g, .12, GOLD, CX + 1.25, 1.17, DZ + .3, { seg: 12, ...gold });   // little trophy
-    chair(g, CX, DZ - 1.05, 0, '#3b2418'); add(CX, DZ - 1.05, 0, 'desk', { kind: 'desk', back: .85, screens: scr });
-    // glass meeting table with eight seats
-    const MZ = 3.2;
-    B(g, 4.6, .06, 1.5, '#cfe8f5', CX, .74, MZ, 0, { m: { transparent: true, opacity: .6, roughness: .05 } }); for (const sx of [-1.9, 1.9]) B(g, .1, .74, 1.2, GOLD, CX + sx, 0, MZ, 0, gold);
-    for (let i = 0; i < 4; i++) { const x = CX - 1.65 + i * 1.1;
+    CY(g, .1, .25, GOLD, CX + 1.25, .82, DZ + .3, { seg: 12, ...gold }); SP(g, .12, GOLD, CX + 1.25, 1.17, DZ + .3, { seg: 12, ...gold });
+    chair(g, CX, DZ - 1.05, 0, WOOD); add(CX, DZ - 1.05, 0, 'desk', { kind: 'desk', back: .85, screens: scr });
+    for (const sx of [-1, 1]) chair(g, CX + sx * .8, DZ + 1.1, Math.PI, '#7a1f2b');   // guest chairs
+    const MZ = D2 - 3.4, ML = Math.min(4.6, SW - 3);
+    B(g, ML, .06, 1.5, '#cfe8f5', CX, .74, MZ, 0, { m: { transparent: true, opacity: .6, roughness: .05 } }); for (const sx of [-1, 1]) B(g, .1, .74, 1.2, GOLD, CX + sx * (ML / 2 - .3), 0, MZ, 0, gold);
+    const nS = Math.max(2, Math.floor(ML / 1.1));
+    for (let i = 0; i < nS; i++) { const x = CX - ML / 2 + .55 + i * (ML - 1.1) / Math.max(1, nS - 1);
       chair(g, x, MZ - 1.15, 0, '#7a1f2b'); add(x, MZ - 1.15, 0, 'meeting', { kind: 'meet', back: .8 });
       chair(g, x, MZ + 1.15, Math.PI, '#7a1f2b'); add(x, MZ + 1.15, Math.PI, 'meeting', { kind: 'meet', back: .8 }); }
-    bigPlant(g, W2 - .8, -D2 + .8); bigPlant(g, W2 - .8, D2 - .8); bigPlant(g, GX + .8, D2 - 3.9);
-    lampLight(g, GX + .9, -D2 + 1.2, 1.7); lampLight(g, W2 - .9, 0, 1.7);
-    // navy carpet with a gold border under the whole CEO suite
-    B(g, W2 - GX - .6, .02, 2 * D2 - 4.2, GOLD, CX, .008, -1.75, 0, { cs: false }); B(g, W2 - GX - 1, .025, 2 * D2 - 4.6, '#34497a', CX, .01, -1.75, 0, { cs: false });
-    // gold columns along the red carpet
-    for (let x = LX + 5.5; x < W2 - 1; x += 7.5) { CY(g, .28, 2.4, '#f3efe6', x, 0, D2 - 3.6, { seg: 16 }); CY(g, .36, .14, GOLD, x, 0, D2 - 3.6, { seg: 16, ...gold }); CY(g, .36, .14, GOLD, x, 2.28, D2 - 3.6, { seg: 16, ...gold }); }
-    // aquarium wall in the lounge
-    { const AX = LX + 2.2, AZ = -D2 + .5; B(g, 3.4, .5, .8, '#2a180f', AX + 2.6, 0, AZ + 1.3);
-      const tank = new THREE.Mesh(BOXGEO(), new THREE.MeshBasicMaterial({ color: '#2b8fd6', transparent: true, opacity: .75 })); tank.scale.set(3.3, 1.4, .7); tank.position.set(AX + 2.6, .5, AZ + 1.3); tank.userData.dyn = true; g.add(tank);
-      const fish = new THREE.Group(); fish.position.set(AX + 2.6, 1.2, AZ + 1.3); fish.userData.dyn = true; g.add(fish);
-      for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(geo('sp6', () => new THREE.SphereGeometry(1, 6, 4)), new THREE.MeshBasicMaterial({ color: pick(['#ff9f1c', '#ffd166', '#ef476f', '#06d6a0']) })); f.scale.set(.14, .07, .05); f.userData.k = i; fish.add(f); }
-      r.anim.push(t => fish.children.forEach(f => { const k = f.userData.k; f.position.set(Math.sin(t * .5 + k * 1.7) * 1.4, Math.sin(t * .9 + k) * .4, Math.cos(t * .7 + k) * .2); f.rotation.y = Math.cos(t * .5 + k * 1.7) > 0 ? 0 : Math.PI; }));
-      r.anim.push(t => tank.material.color.setHSL(.57 + Math.sin(t * .3) * .02, .65, .48)); }
-    // CEO suite sofa corner
-    lounge(g, add, W2 - 1.4, -D2 + 3.2, -Math.PI / 2, 'lounge', '#3b2418', 2);
+    bigPlant(g, W2 - .8, -D2 + .8); bigPlant(g, W2 - .8, D2 - .8); lampLight(g, W2 - .9, 0, 1.7); lampLight(g, T2 + .9, -D2 + 1.2, 1.7);
+    art(g, W2 - .06, -2, -Math.PI / 2, 1.6, 1.1);
   },
   meeting(g, r, L, add) {
     const W2 = r.W / 2 / K, D2 = r.D / 2 / K, th = r.sty?.theme || 'blue', ST = r.sty || {};
@@ -465,16 +470,16 @@ const B_ = {
     }
     // head of the table + screen on the back wall
     chair(g, len / 2 + .7, cz, -Math.PI / 2, T.chair); add(len / 2 + .7, cz, -Math.PI / 2, 'meeting', { kind: 'meet', back: .8 });
-    const sw = Math.min(3.4, 2 * W2 - 3);
-    B(g, sw + .2, 1.9, .08, '#111', 0, .6, -D2 + .1);
+    const sw = Math.min(2.6, 2 * W2 - 3);   // free-standing TV in front of the back wall, below the windows
+    B(g, sw + .6, .5, .5, T.leg, 0, 0, -D2 + .7); B(g, sw + .15, 1.25, .08, '#111', 0, .5, -D2 + .75);
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(sw, 1.7), new THREE.MeshBasicMaterial({ map: textTex(T.txt, { color: '#fff', bg: T.scr, w: 512, h: 256, font: 'bold 60px Segoe UI', radius: 10 }) }));
-    sc.position.set(0, 1.55, -D2 + .16); g.add(sc);
+    sc.position.set(0, 1.125, -D2 + .8); sc.scale.set(1, .65, 1); g.add(sc);
     // per-theme decor along the side walls
     const SX = W2 - .7;
     if (th === 'blue') { B(g, 1.8, 1.1, .06, '#fff', -SX + .2, .9, -D2 + .12); bigPlant(g, SX, -D2 + .8); plant(g, -SX, D2 - .8, 1.1); for (let z = -D2 + 1.5; z < D2 - 1.5; z += 1.6) art(g, SX + .55, z, -Math.PI / 2, 1, .8); }
     if (th === 'wood') { shelf(g, -SX + .2, -D2 + .45, 0, 1.6, 1.9, '#8b5e3c'); shelf(g, SX - .2, -D2 + .45, 0, 1.6, 1.9, '#8b5e3c'); lampLight(g, SX, D2 - .9, 1.5); plant(g, -SX, D2 - .8, 1.2); CY(g, .25, .9, '#f4ece0', SX - .2, 0, cz, { seg: 12 }); SP(g, .18, '#e76f51', SX - .2, 1.05, cz, { seg: 10 }); }
     if (th === 'green') { for (let x = -SX; x <= SX; x += Math.max(1.2, (2 * SX) / 6)) plant(g, x, -D2 + .55, .9); bigPlant(g, SX, D2 - .9); bigPlant(g, -SX, D2 - .9); B(g, .06, 1.6, Math.min(4, 2 * D2 - 2), '#3a5a40', -W2 + .12, .4, 0, 0, { cs: false }); }
-    if (th === 'gold') { for (const x of [-SX + .3, SX - .3]) { CY(g, .22, 2.3, '#f3efe6', x, 0, -D2 + .5, { seg: 14 }); CY(g, .3, .12, '#d4a24c', x, 2.2, -D2 + .5, { seg: 14 }); } shelf(g, -SX + .2, D2 - .5, Math.PI, 1.4, 1.8, '#3b2418'); bigPlant(g, SX, D2 - .9); B(g, 2 * W2 - 1, .02, 2 * D2 - 1.4, '#1f2a44', 0, .006, 0, 0, { cs: false }); }
+    if (th === 'gold') { for (const x of [-SX + .3, SX - .3]) { CY(g, .22, 2.3, '#f3efe6', x, 0, -D2 + .5, { seg: 14 }); CY(g, .3, .12, '#d4a24c', x, 2.2, -D2 + .5, { seg: 14 }); } shelf(g, -SX + .2, D2 - .5, Math.PI, 1.4, 1.8, '#3b2418'); bigPlant(g, SX, D2 - .9); B(g, 2 * W2 - 1, .02, 2 * D2 - 1.4, '#34497a', 0, .006, 0, 0, { cs: false }); }
   },
   karaoke(g, r, L, add) {   // KTV box: big TV on the back wall, U-shaped sofa around a low table, column speakers, neon
     const W2 = r.W / 2 / K, D2 = r.D / 2 / K, bz = -D2 + .4, tw = Math.min(2 * W2 - 4, 4.2), th = tw * .56;
@@ -662,18 +667,35 @@ B_.restroom = function (g, r, L, add) {
     CY(g, .17, .45, '#555', va - .5, 0, vz + sd * .4, { seg: 10 });
   }
   // walls: hand dryers, towel boxes, plants, wet-floor sign, bench
-  for (let k = 0; k < 2; k++) { B(g, .28, .32, .2, '#d9d9d9', W2 - .12, 1.1, vz - 1 + k * 2, 0); B(g, .2, .04, .12, '#999', W2 - .22, 1.06, vz - 1 + k * 2); }
+
   B(g, .3, .4, .12, '#f2f2f2', -W2 + .1, 1.1, vz); plant(g, W2 - .7, D2 - .7, 1.1); plant(g, -W2 + 3.6, D2 - .6, .9); bigPlant(g, W2 - .8, vz + 2.5);
   { const ws = new THREE.Group(); ws.position.set(-W2 + 3.2, 0, D2 - 2.4); ws.rotation.y = .6; g.add(ws); for (const sd of [-1, 1]) { const pnl = B(ws, .5, .7, .03, '#ffd000', 0, 0, sd * .12); pnl.rotation.x = sd * .2; } }
   B(g, 1.6, .42, .45, '#8b5e3c', 2, 0, D2 - .55); B(g, 1.6, .06, .45, '#a47148', 2, .42, D2 - .55);
   if (L >= 3) for (let x = -W2 + 4; x < W2 - 1; x += 2.6) { B(g, .05, .7, .9, '#3b2f2f', W2 - .05, 1.2, x * 0 + 2); }
-  { const fz = vz + 1.8;   // space between vanity and front wall
-    if (D2 - fz > 1.6) {
-      for (let x = -W2 + 4.2; x < W2 - 1.5; x += 2.2) { B(g, 1.6, .02, .7, T.part, x, .01, fz + .6, 0, { cs: false }); }
-      B(g, 1.1, .85, .6, '#f2efe9', W2 - .7, 0, fz + .5); B(g, 1, .05, .55, '#cdb4db', W2 - .7, .85, fz + .5); B(g, .4, .3, .05, '#ffffff', W2 - .7, 1.3, fz + .2, 0, { cs: false });   // baby changing
-      B(g, .5, 1.4, .4, '#3a86ff', -W2 + .45, 0, fz + .3); B(g, .35, .5, .03, '#cfe8ff', -W2 + .45, .8, fz + .52, 0, { cs: false });   // tissue vending
-      for (let x = -W2 + 4.5; x < W2 - 2; x += 2.4) art(g, x, D2 - .06, Math.PI, 1, .7);
-      plant(g, 0, D2 - .7, 1); } }
+  { const fz = vz + 1.3, room = D2 - fz;   // space between the vanity and the front (door) wall
+    const dlx = (() => { const dx = (r.innerX ?? r.cx) - r.cx, dz = (r.innerZ ?? r.cz) - r.cz, c = Math.cos(r.rot), sn = Math.sin(r.rot); return (dx * c - dz * sn) / K; })();
+    if (room > 2.6) {   // second row of stalls against the front wall, doors facing the vanity; the doorway stays clear
+      const z1 = D2;
+      for (let x = -W2 + .3 + SW / 2; x + SW / 2 < W2 - .2; x += SW) {
+        if (Math.abs(x - dlx) < SW / 2 + 1.1) continue;
+        B(g, .07, 1.95, 1.85, T.part, x - SW / 2 + .04, .13, z1 - .93); B(g, .07, 1.95, 1.85, T.part, x + SW / 2 - .04, .13, z1 - .93);
+        B(g, .16, 1.95, .07, T.part, x - SW / 2 + .12, .13, z1 - 1.85); B(g, .16, 1.95, .07, T.part, x + SW / 2 - .12, .13, z1 - 1.85);
+        B(g, SW, .06, .1, T.rail, x, 2.1, z1 - 1.85, 0, { cs: false });
+        const dg = new THREE.Group(); dg.position.set(x + SW / 2 - .2, .16, z1 - 1.85); dg.rotation.y = Math.PI + 1.25; g.add(dg);
+        B(dg, SW - .4, 1.82, .045, T.door, (SW - .4) / 2, 0, 0); B(dg, .1, .05, .01, Math.random() < .5 ? '#2bb673' : '#e63946', SW - .5, 1.2, -.03, 0, { cs: false });
+        B(g, .44, .5, .18, '#f6f6f6', x, .38, z1 - .12); B(g, .46, .05, .2, '#e9e9e9', x, .88, z1 - .12);
+        if (!kit(g, 'toilet', x, 0, z1 - .4, Math.PI, .5)) { CY(g, .17, .4, '#ffffff', x, 0, z1 - .55, { rt: .22, seg: 18 }); CY(g, .23, .04, '#f2f2f2', x, .4, z1 - .55, { seg: 18 }); }
+        CY(g, .06, .11, '#ffffff', x - .5, .62, z1 - .5, { seg: 10 }).rotation.z = Math.PI / 2;
+        add(x, z1 - .62, Math.PI, 'toilet', { kind: 'toilet', back: -1.25 });
+      }
+    } else if (room > 1.6) {
+      B(g, 1.1, .85, .6, '#f2efe9', W2 - .7, 0, fz + .5); B(g, 1, .05, .55, '#cdb4db', W2 - .7, .85, fz + .5);   // baby changing
+      B(g, .5, 1.4, .4, '#3a86ff', -W2 + .45, 0, fz + .3);
+    }
+    // a row of hand dryers + paper towels along both side walls next to the vanity
+    for (const sd of [-1, 1]) for (let k = -1; k <= 1; k++) { const z = vz + k * 1.1; if (z < z0 + 2.2 || z > D2 - .6) continue;
+      B(g, .2, .32, .28, '#d9d9d9', sd * (W2 - .12), 1.1, z); B(g, .12, .04, .2, '#999', sd * (W2 - .22), 1.06, z); }
+  }
 };
 B_.hall = function (g, r, L, add) {
   const W2 = r.W / 2 / K, D2 = r.D / 2 / K;
