@@ -831,11 +831,18 @@ function applyPerf() {
 if (!S.perf) S.perf = 'high'; if (S.autoPerf == null) S.autoPerf = true; if (S.wxFx == null) S.wxFx = true;
 applyPerf();
 if (S.tilt == null) S.tilt = true; $('tilt').checked = !!S.tilt; $('tilt').onchange = e => { S.tilt = e.target.checked; saveSettings(); };
+{ // FPS limit picker: ‹ 30 · 60 · 90 · 120 · không giới hạn ›
+  const OPTS = [30, 60, 90, 120, 0], el = $('fpsCap'), lab = el.querySelector('b');
+  if (S.fpsCap == null) S.fpsCap = 60;
+  const show = () => lab.textContent = S.fpsCap ? S.fpsCap + ' FPS' : 'Không giới hạn';
+  el.onclick = e => { const d = e.target.closest('[data-d]'); if (!d) return; let i = OPTS.indexOf(S.fpsCap); i = (i + +d.dataset.d + OPTS.length) % OPTS.length; S.fpsCap = OPTS[i]; saveSettings(); show(); };
+  show();
+}
 $('autoPerf').checked = !!S.autoPerf; $('autoPerf').onchange = e => { S.autoPerf = e.target.checked; saveSettings(); };
 $('perf').value = S.perf || 'balanced'; $('perf').onchange = e => { S.perf = e.target.value; S.autoLvl = 0; S.wxFx = true; saveSettings(); applyPerf(); };
 renderer.setAnimationLoop(() => {
   const nowF = performance.now(), P = PERF[S.perf || 'balanced'];
-  let cap = P.fps; if (zen) cap = Math.min(cap || 60, 30); else if (nowF - lastInput > 60000) cap = Math.min(cap || 60, 24);   // nobody touching → fewer frames, cooler PC
+  let cap = S.fpsCap != null ? S.fpsCap : P.fps; if (zen) cap = Math.min(cap || 60, 30); else if (nowF - lastInput > 60000) cap = Math.min(cap || 60, 24);   // nobody touching → fewer frames, cooler PC
   if (cap && nowF - lastFrame < 1000 / cap - 2) return;
   const fd = nowF - lastFrame; lastFrame = nowF; PF.n++; if (fd < 1000) PF.t += fd;
   if (fd < 200) { fpsAcc += fd; if (++fpsN >= 90) { const fps = 1000 * fpsN / fpsAcc; fpsAcc = fpsN = 0;   // adaptive resolution: drop pixels when struggling
@@ -1219,7 +1226,7 @@ setInterval(() => {
     const busy = PF.cpu / (sec * 1000) * 100, fps = PF.n / Math.max(.001, sec), ms = PF.n ? PF.cpu / PF.n : 0, rms = PF.n ? PF.gpuSub / PF.n : 0;
     PF.fpsNow = fps; PF.hist.push(fps); if (PF.hist.length > 60) PF.hist.shift(); PF.n = PF.t = PF.cpu = PF.gpuSub = 0;
     if (!P.classList.contains('on')) return;
-    const cap = PERF[S.perf || 'balanced'].fps || 60, col = fps >= cap * .85 ? '#4ade80' : fps >= cap * .55 ? '#fbbf24' : '#f87171';
+    const cap = (S.fpsCap != null ? S.fpsCap : PERF[S.perf || 'balanced'].fps) || 60, col = fps >= cap * .85 ? '#4ade80' : fps >= cap * .55 ? '#fbbf24' : '#f87171';
     const vis = [...people].filter(p => p.g.visible).length, heap = performance.memory ? (performance.memory.usedJSHeapSize / 2 ** 20).toFixed(0) + ' MB' : '–';
     const q = { eco: 'Tiết kiệm', balanced: 'Cân bằng', high: 'Đẹp nhất' }[S.perf] || S.perf;
     const row = (l, v) => `<div class="r"><span>${l}</span><b>${v}</b></div>`;
@@ -1235,7 +1242,7 @@ setInterval(() => {
       + bar('CPU', cpu, cpu.toFixed(1) + '%', '#60a5fa')
       + bar('RAM', T.memTotal ? ramMB * 2 ** 20 / T.memTotal * 100 : ramMB / 80, ramMB >= 1024 ? (ramMB / 1024).toFixed(1) + ' GB' : ramMB.toFixed(0) + ' MB', '#a78bfa')
       + bar('GPU', gpu, gpu == null ? '–' : gpu.toFixed(0) + '%', '#34d399') + '</div>';
-    P.innerHTML = bars + `<div class="big"><b style="color:${col}">${fps.toFixed(0)}</b><span>FPS · ${PERF[S.perf || "balanced"].fps ? "tối đa " + cap : "không giới hạn"}</span></div><canvas width="226" height="40"></canvas>`
+    P.innerHTML = bars + `<div class="big"><b style="color:${col}">${fps.toFixed(0)}</b><span>FPS · ${(S.fpsCap != null ? S.fpsCap : PERF[S.perf || "balanced"].fps) ? "tối đa " + cap : "không giới hạn"}</span></div><canvas width="226" height="40"></canvas>`
       + row('Thời gian xử lý mỗi khung', ms.toFixed(1) + ' ms') + row('Trong đó vẽ hình', rms.toFixed(1) + ' ms')
       + row('Lệnh vẽ (draw calls)', fmt(I.render.calls)) + row('Số tam giác', fmt(I.render.triangles))
       + row('Nhân vật đang hiện / tổng', `${vis} / ${people.size}`) + row('Độ phân giải', `${(renderer.getPixelRatio() * 100).toFixed(0)}%`)
