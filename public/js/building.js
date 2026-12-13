@@ -1035,7 +1035,7 @@ function buildFloor(f) {
     const ent = new THREE.Group(); g.add(ent);
     B(ent, 4, .18, 2, '#24304c', ENT_X, 2.9, Z1 + 1); for (const dx of [-1.8, 1.8]) CY(ent, .07, 2.9, '#24304c', ENT_X + dx, 0, Z1 + 1.8);
     B(ent, 2.2, .02, 1.5, '#7a2f2f', ENT_X, .02, Z1 + .9);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .55), new THREE.MeshBasicMaterial({ map: textTex('APPCORP TOWER', { color: '#fff', font: 'bold 64px Segoe UI' }), transparent: true }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .55), new THREE.MeshBasicMaterial({ map: textTex('CHILL CORP TOWER', { color: '#fff', font: 'bold 64px Segoe UI' }), transparent: true }));
     sign.position.set(ENT_X, 3.18, Z1 + 2.02); ent.add(sign);
     navSet(f, 'ent', boxesOf(ent, f * FH));
     F.tall.add(ent);
@@ -1054,7 +1054,7 @@ export function buildBuilding() {
   for (const [x, z] of [[-12, -10], [-8, -10], [-4, -10]]) { B(roof, 2.4, 1.2, 2, '#aeb6bf', x, 0, z); CY(roof, .7, .08, '#555', x, 1.2, z); }
   CY(roof, 4, .05, '#4a4f57', 22, 0, 8); const hl = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: textTex('H', { w: 256, h: 256, font: 'bold 200px Segoe UI', color: '#fff' }), transparent: true })); hl.position.set(22, .07, 8); roof.add(hl);
   B(roof, 5, 2.6, 6.4, '#aab4c3', EX, 0, EZ);
-  const rs = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.4), new THREE.MeshBasicMaterial({ map: textTex('★ APPCORP ★', { color: '#ffd166', bg: '#24304c', font: 'bold 80px Segoe UI', radius: 20 }) }));
+  const rs = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.4), new THREE.MeshBasicMaterial({ map: textTex('★ CHILL CORP ★', { color: '#ffd166', bg: '#24304c', font: 'bold 80px Segoe UI', radius: 20 }) }));
   rs.position.set(0, 2.2, Z1 - .2); roof.add(rs); B(roof, .25, 1.2, .25, '#333', -5, 0, Z1 - .35); B(roof, .25, 1.2, .25, '#333', 5, 0, Z1 - .35);
   roof.userData.solar = new THREE.Group(); roof.add(roof.userData.solar);
   for (let i = 0; i < 12; i++) { const p = B(roof.userData.solar, 2.6, .08, 1.6, '#1d3557', -2 + (i % 4) * 3, .8, -12 + Math.floor(i / 4) * 2.4, 0, { m: { metalness: .5, roughness: .3 } }); p.rotation.x = -.35; B(roof.userData.solar, .1, .8, .1, '#888', -2 + (i % 4) * 3, 0, -12 + Math.floor(i / 4) * 2.4); }

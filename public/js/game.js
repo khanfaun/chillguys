@@ -3,6 +3,7 @@ import { demoSnapshot } from './demo.js';
 import { tauriSnapshot, iconURL } from './procs.js';
 import { THREE, sun, scene, cam, controls, renderer, S, saveSettings, rnd, pick, fmt, B, CY, DEV, hourNow, hash, CLOCK, tickClock, WEEKDAYS } from './core.js';
 import { FH, NF, X0, X1, Z0, Z1, ROOMS, TYPES, DEPTS, FLOOR_COST, POWER_BASE, floors, spots, pickMeshes, buildBuilding, buildRoom, roof, updateBuilding, upgradeCost, state as bstate } from './building.js';
+import { mountAmbient } from './ambient.js';
 import { Employee, Staff, Pet, people, pickables, ROLES, coColor, ACT, CARS } from './people.js';
 import { WX, TYPES as WTYPES, set as wxSet, onChange as wxOn, weatherTick, fetchReal, locateMe, searchCity, useCity, strikes as wxStrikes } from './weather.js';
 import { dayNight, updateWorld, dish, acFans, CARTS, fireTruck, busState, ambulance, ambState, storagePile } from './world.js';
@@ -453,6 +454,7 @@ alertsEl.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return
   const stats = document.createElement('div'); stats.id = 'statsP';
   for (const id of ['rev', 'cpu', 'ram', 'gpu', 'net']) { const pill = $(id).closest('.pill'); if (pill) stats.append(pill); }
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = '📊'; b.title = 'Số liệu máy thật'; $('setBtn').before(b); document.body.append(stats);
+  mountAmbient(b);
   { const sb = $('staffBtn'); sb.innerHTML = '📋<span id="staffMode" hidden></span>'; sb.title = 'Công ty'; b.before(sb); }
   b.onclick = () => { const on = stats.classList.toggle('on'), sf = $('staff'); if (on && $('perfP')?.classList.contains('on')) document.querySelector('[title="Hiệu suất"]').click(); if (on) { stats._hid = sf.style.display !== 'none'; sf.style.display = 'none'; } else if (stats._hid) sf.style.display = ''; };
   $('pwPill').title = 'Hạn mức điện: mỗi công ty chỉ được dùng tối đa X% RAM máy thật. App nào vượt → phòng của công ty đó bị cúp điện. Nâng cấp Phòng năng lượng để tăng hạn mức.';
@@ -554,7 +556,7 @@ function applyData(d) {
   $('ram').textContent = (T.memUsed / 2 ** 30).toFixed(1) + '/' + (T.memTotal / 2 ** 30).toFixed(0) + 'G'; $('ramM').style.width = (T.memUsed / T.memTotal * 100) + '%';
   const gp = T.gpu || {}; $('gpu').textContent = `${(gp.util ?? 0).toFixed?.(0) ?? gp.util}%${gp.temp ? ' · ' + gp.temp + '°C' : ''}`;
   const kb = v => v > 1048576 ? (v / 1048576).toFixed(1) + 'MB/s' : (v / 1024).toFixed(0) + 'KB/s';
-  $('net').textContent = kb((T.net?.rx || 0) + (T.net?.tx || 0)); $('disk').textContent = kb((T.disk?.read || 0) + (T.disk?.write || 0));
+  netLog(T); $('net').textContent = kb((T.net?.rx || 0) + (T.net?.tx || 0)); $('disk').textContent = kb((T.disk?.read || 0) + (T.disk?.write || 0));
   if ($('fullM').style.display === 'grid') renderFull();
 }
 
@@ -778,6 +780,7 @@ renderer.domElement.addEventListener('pointerup', ev => {
   mouse.set(ev.clientX / innerWidth * 2 - 1, -ev.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, cam);
   const pp = ray.intersectObjects(pickables.filter(isVisible), false)[0];
   if (pp) { followPerson(pp.object.userData.person); return; }
+  if (isVisible(dish) && ray.intersectObject(dish, true).length) { stopFollow(); netOpen = true; netCard(); return; }
   // pick by where the ray meets the floor being viewed (exact for every floor and camera angle)
   let hitRoom = null;
   if (view !== NF) { const y = view * FH + .05, d = ray.ray.direction, o = ray.ray.origin;
@@ -1609,3 +1612,35 @@ addEventListener('keydown', e => { if (e.key === 'Escape') stopFollow(); });
 #card .empRow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:#ffffff0d;cursor:pointer}#card .empRow:hover{background:rgba(120,150,255,.22)}
 #card .empRow b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#card .empRow span{opacity:.8;font-size:12px;white-space:nowrap}
 #card .followTag{font-size:11px;font-weight:600;color:#9fb4ff}`; document.head.append(st); }
+
+// ---------------- roof dish: network card ----------------
+const nkb = v => v >= 1073741824 ? (v / 1073741824).toFixed(2) + ' GB' : v >= 1048576 ? (v / 1048576).toFixed(1) + ' MB' : (v / 1024).toFixed(0) + ' KB';
+let netOpen = false; const NET = { hist: [], rxSum: 0, txSum: 0, peakRx: 0, peakTx: 0, last: 0, since: Date.now() };
+function netLog(T) {
+  const now = performance.now(), dt = NET.last ? Math.min(10, (now - NET.last) / 1000) : 0; NET.last = now;
+  const rx = T.net?.rx || 0, tx = T.net?.tx || 0; NET.rxSum += rx * dt; NET.txSum += tx * dt;
+  NET.peakRx = Math.max(NET.peakRx, rx); NET.peakTx = Math.max(NET.peakTx, tx); NET.online = T.online;
+  NET.hist.push([rx, tx]); if (NET.hist.length > 60) NET.hist.shift();
+  if (netOpen) { if ($('card').dataset.net === '1' && $('card').style.display !== 'none') netCard(); else netOpen = false; }
+}
+function netCard() {
+  const c = $('card'), h = NET.hist, max = Math.max(1, ...h.map(([a, b]) => Math.max(a, b))), W = 260, H = 70;
+  const line = k => h.map((v, i) => `${(i / Math.max(1, h.length - 1) * W).toFixed(1)},${(H - v[k] / max * (H - 4)).toFixed(1)}`).join(' ');
+  const [rx, tx] = h[h.length - 1] || [0, 0], mins = Math.max(1, (Date.now() - NET.since) / 60000);
+  const busy = rx + tx > 5e6 ? '🔥 Rất bận' : rx + tx > 5e5 ? '📶 Đang tải' : rx + tx > 2e4 ? '🙂 Nhẹ nhàng' : '😴 Gần như rảnh';
+  c.dataset.net = '1'; delete c.dataset.agent;
+  c.innerHTML = `<div class="ttl"><h3 style="margin:0">📡 Chảo ăng-ten · Mạng</h3><button data-netx style="background:none;border:0;color:inherit;cursor:pointer;font-size:15px">✖</button></div>
+  <div class="tags"><span>${NET.online === false ? '🔴 Mất kết nối' : '🟢 Đang online'}</span><span>${busy}</span></div>
+  <svg width="${W}" height="${H}" style="display:block;margin:8px 0;background:#ffffff0d;border-radius:8px">
+    <polyline points="${line(0)}" fill="none" stroke="#4cc9f0" stroke-width="2"/><polyline points="${line(1)}" fill="none" stroke="#f4a261" stroke-width="2"/></svg>
+  <div class="lease" style="grid-template-columns:1fr">
+    <div class="kv"><span style="color:#4cc9f0">⬇️ Tải xuống</span><b>${nkb(rx)}/s</b></div>
+    <div class="kv"><span style="color:#f4a261">⬆️ Tải lên</span><b>${nkb(tx)}/s</b></div>
+    <div class="kv"><span>📈 Đỉnh ⬇️ / ⬆️</span><b>${nkb(NET.peakRx)} / ${nkb(NET.peakTx)}</b></div>
+    <div class="kv"><span>📦 Tổng phiên này</span><b>⬇️ ${nkb(NET.rxSum)} · ⬆️ ${nkb(NET.txSum)}</b></div>
+    <div class="kv"><span>⏱️ Trung bình</span><b>${nkb((NET.rxSum + NET.txSum) / mins / 60)}/s</b></div>
+    <div class="kv"><span>🕒 Theo dõi từ</span><b>${new Date(NET.since).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b></div>
+  </div><small style="opacity:.65">Số liệu thật của card mạng máy bạn, cập nhật mỗi giây. Vòng sóng trên chảo nhảy nhanh khi mạng bận.</small>`;
+  c.style.display = 'block';
+  c.querySelector('[data-netx]').onclick = () => { netOpen = false; delete c.dataset.net; c.style.display = 'none'; };
+}

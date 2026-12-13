@@ -110,7 +110,7 @@ for (let z = Z0; z < Z1; z += 2.4) bush(X0 - 1.6, z, .7);
 for (let z = Z0 + 2; z < Z1 - 4; z += 6.6) CY(world, .35, .9, '#ffcc00', (PX0 + PX1) / 2, -.3, z, { seg: 8 });
 B(world, 2.2, 2.4, 1.6, '#5c6b73', PX1 - 2, -.25, Z1 - 4); B(world, 2.3, .15, 1.7, '#3d4a52', PX1 - 2, 2.15, Z1 - 4);   // parking booth
 // billboards on neighbour roofs + far skyline/hills
-billboard(-40, 5.2, FZ + 18.5, Math.PI, 'APPCORP ☁ CLOUD', '#1d3557', '#a8dadc'); billboard(60, 5.2, FZ + 18.5, Math.PI, 'CHILL COFFEE ☕', '#e76f51', '#fff3e0');
+billboard(-40, 5.2, FZ + 18.5, Math.PI, 'CHILL ☁ CLOUD', '#1d3557', '#a8dadc'); billboard(60, 5.2, FZ + 18.5, Math.PI, 'CHILL COFFEE ☕', '#e76f51', '#fff3e0');
 for (let a = 0; a < Math.PI * 2; a += .18) { const r = rnd(300, 360), h = rnd(25, 70); const m = CY(world, rnd(30, 60), h, pick(['#7fa68a', '#8bb39a', '#6f9a80']), Math.cos(a) * r, -.4, Math.sin(a) * r, { rt: 0, seg: 6, cs: false }); }
 for (let i = 0; i < 40; i++) { const a = rnd(0, Math.PI * 2), r = rnd(190, 260), h = rnd(15, 55); B(world, rnd(10, 18), h, rnd(10, 18), pick(['#b8c4cf', '#c9d1d9', '#a9b5c1', '#d8d2c4']), Math.cos(a) * r, -.4, Math.sin(a) * r, 0, { cs: false }); }
 bake(world);   // perf: streets, trees, lamps and neighbour buildings are static → one draw call per material
