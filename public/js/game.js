@@ -800,7 +800,7 @@ const GQ = (() => {
 })();
 const PF = { n: 0, t: 0, cpu: 0, gpuSub: 0, hist: [] };
 let lastFrame = 0, lastInput = performance.now(), fpsAcc = 0, fpsN = 0, prNow = 0;
-addEventListener('pointermove', () => lastInput = performance.now(), { passive: true }); addEventListener('wheel', () => lastInput = performance.now(), { passive: true }); addEventListener('keydown', () => lastInput = performance.now());
+addEventListener('pointermove', () => lastInput = performance.now(), { passive: true }); addEventListener('pointerdown', () => lastInput = performance.now(), { passive: true }); addEventListener('wheel', () => lastInput = performance.now(), { passive: true }); addEventListener('keydown', () => lastInput = performance.now());
 // auto graphics: when the PC can't keep up, step down one notch at a time; step back up when it's comfortable for a while
 const AUTO_STEPS = [
   ['Tắt hiệu ứng tilt-shift', () => S.tilt = false, () => S.tilt = true],
@@ -842,7 +842,7 @@ $('autoPerf').checked = !!S.autoPerf; $('autoPerf').onchange = e => { S.autoPerf
 $('perf').value = S.perf || 'balanced'; $('perf').onchange = e => { S.perf = e.target.value; S.autoLvl = 0; S.wxFx = true; saveSettings(); applyPerf(); };
 renderer.setAnimationLoop(() => {
   const nowF = performance.now(), P = PERF[S.perf || 'balanced'];
-  let cap = S.fpsCap != null ? S.fpsCap : P.fps; if (zen) cap = Math.min(cap || 60, 30); else if (nowF - lastInput > 60000) cap = Math.min(cap || 60, 24);   // nobody touching → fewer frames, cooler PC
+  let cap = S.fpsCap != null ? S.fpsCap : P.fps; if (zen) cap = Math.min(cap || 60, 30); else if (!document.hasFocus()) cap = Math.min(cap || 60, 20); else if (nowF - lastInput > 60000) cap = Math.min(cap || 60, 24); else if (nowF - lastInput > 3000) cap = Math.min(cap || 60, 30);   // idle: smooth enough to watch, half the GPU work; any input = full speed again   // nobody touching → fewer frames, cooler PC
   if (cap && nowF - lastFrame < 1000 / cap - 2) return;
   const fd = nowF - lastFrame; lastFrame = nowF; PF.n++; if (fd < 1000) PF.t += fd;
   if (fd < 200) { fpsAcc += fd; if (++fpsN >= 90) { const fps = 1000 * fpsN / fpsAcc; fpsAcc = fpsN = 0;   // adaptive resolution: drop pixels when struggling
